@@ -124,7 +124,11 @@ Each entry: the decision, why, and the alternative considered.
     gets a search link. A year alone matches only a year alone. Featured artists stand in for a missing
     remixer name ("Despacito (feat. Justin Bieber) [Remix]").
 26b. **±3 s is a hard limit on the reported durations.** Whole-second precision (Deezer, Spotify meta tags)
-    only softens the score curve, never the limit.
+    only softens the score curve, never the limit. *Exception (2026-12-03):* a hit found by the source
+    platform's own ISRC may differ by up to 2% of the duration when that is more than 3 s, because the ISRC
+    already names the recording and copies differ by trailing silence or fades (Arrakis: 367 s on Apple
+    and Spotify, 363 s on Deezer, same ISRC). Edits sharing an ISRC differ by far more. Strict (derived)
+    ISRC lookups and search matches keep 3 s.
 27. **Featured artists** count as credits (Apple puts them in titles, Spotify in artist lists). A featured
     artist that the other side doesn't credit anywhere costs 0.15: usually a different version.
 28. **Numbers and distinct parts cap title similarity** ("Pt. 1"/"Pt. 2", "Greatest Hits II"/"III",
