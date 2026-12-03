@@ -104,7 +104,7 @@ describe('share page head', () => {
     ['meta[property="og:description"]', 'content', `Song · Sahra · 1996 · ${LISTEN_ON}`],
     ['meta[property="og:type"]', 'content', 'music.song'],
     ['meta[property="og:url"]', 'content', `${ORIGIN}/sp/t/${SP_ID}`],
-    ['meta[property="og:site_name"]', 'content', 'music-links'],
+    ['meta[property="og:site_name"]', 'content', 'Unison'],
     ['meta[property="og:image"]', 'content', TRACK.art],
     ['meta[property="og:image:alt"]', 'content', 'Cover art for Ouelli El Darek by Khaled'],
     ['meta[name="twitter:card"]', 'content', 'summary'],
@@ -244,6 +244,15 @@ describe('share page body', () => {
     expect(() => new Function(js)).not.toThrow();
   });
 
+  it('has a header with the site name and a new-link button, both to the home page', async () => {
+    const page = await share(TRACK);
+    const top = await select(page, 'header.top a');
+    expect(top.map((a) => [a.text, a.attrs.href])).toEqual([
+      ['Unison', `${ORIGIN}/`],
+      ['+ New link', `${ORIGIN}/`],
+    ]);
+  });
+
   it('links to the page with ?stay to choose a different service', async () => {
     const page = await share(TRACK);
     const stay = (await select(page, 'a')).find((a) => a.text === 'Choose a different service');
@@ -312,9 +321,11 @@ describe('home page', () => {
     expect(inputs[0]?.attrs).toHaveProperty('autofocus');
     expect(inputs[0]?.attrs).toHaveProperty('required');
     expect(inputs[0]?.attrs).not.toHaveProperty('value');
-    expect(await select(page, 'button[type="submit"]')).toHaveLength(1);
+    const submit = await select(page, 'button[type="submit"]');
+    expect(submit).toHaveLength(1);
+    expect(submit[0]?.attrs['aria-label']).toBe('Get links');
     expect(await select(page, '[role="alert"]')).toHaveLength(0);
-    expect(await select(page, 'script')).toHaveLength(0);
+    expect(await select(page, 'main.center')).toHaveLength(1);
     expect(await select(page, 'meta[name="color-scheme"]')).toHaveLength(1);
   });
 
@@ -326,15 +337,28 @@ describe('home page', () => {
     expect(alerts[0]?.text).toBe(`That's not a <supported> link.`);
     expect(await attr(page, 'input', 'value')).toBe(value);
     expect(await attr(page, 'input', 'aria-describedby')).toBe(alerts[0]?.attrs.id);
-    expect(page).not.toContain('<script');
+    expect(page).not.toContain('<script>alert');
     expect(page).not.toContain('<supported>');
+  });
+});
+
+describe('home page input after Back', () => {
+  it('resets the input to its served value on back/forward, via the only script', async () => {
+    const scripts = await select(await renderHomePage(), 'script');
+    expect(scripts).toHaveLength(1);
+    const js = scripts[0]?.text ?? '';
+    expect(js).toContain("addEventListener('pageshow'");
+    expect(js).toContain('e.persisted');
+    expect(js).toContain("n.type==='back_forward'");
+    expect(js).toContain('i.value=i.defaultValue');
+    expect(() => new Function(js)).not.toThrow();
   });
 });
 
 describe('error page', () => {
   it('shows the status, title and message with a link home', async () => {
     const page = await renderErrorPage({ status: 404, title: 'Not found', message: "We couldn't find that song on Spotify." });
-    expect((await select(page, 'title'))[0]?.text).toBe('Not found · music-links');
+    expect((await select(page, 'title'))[0]?.text).toBe('Not found · Unison');
     expect((await select(page, 'h1'))[0]?.text).toBe('Not found');
     expect(page).toContain('404');
     expect((await select(page, 'p')).map((p) => p.text)).toContain("We couldn't find that song on Spotify.");

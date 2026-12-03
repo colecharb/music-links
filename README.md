@@ -1,4 +1,4 @@
-# music-links
+# Unison
 
 Paste a link to a song or album from Spotify, Apple Music, Deezer or YouTube and get one short link
 that opens the same item on every major service. Recipients tap their service and land directly on the
@@ -116,8 +116,8 @@ npx wrangler login
 npx wrangler kv namespace create LINKS
 
 # 2. D1 database for the misses log: put the printed database_id into wrangler.toml
-npx wrangler d1 create music_links
-npx wrangler d1 migrations apply music_links --remote   # misses log + learned Spotify links
+npx wrangler d1 create unison
+npx wrangler d1 migrations apply unison --remote   # misses log + learned Spotify links
 
 # 3. Apple MusicKit secrets (recommended, see above)
 npx wrangler secret put APPLE_TEAM_ID
@@ -128,7 +128,7 @@ npx wrangler secret put APPLE_PRIVATE_KEY
 npx wrangler deploy
 ```
 
-Then add a custom domain in the Cloudflare dashboard (Workers → music-links → Settings → Domains &
+Then add a custom domain in the Cloudflare dashboard (Workers → unison → Settings → Domains &
 Routes). Don't set `DEBUG_API` in production.
 
 New resolutions (cache misses) are limited to 30 per minute per visitor IP by the `RESOLVE_LIMITER`
@@ -144,28 +144,28 @@ stored) or `error` (upstream failed). Query it with `wrangler d1 execute` (`--re
 
 ```sh
 # Latest misses
-npx wrangler d1 execute music_links --remote --command \
+npx wrangler d1 execute unison --remote --command \
   "SELECT created_at, service, outcome, source_title, source_artist, candidate_title, score, note
    FROM misses ORDER BY id DESC LIMIT 50"
 
 # Outcome counts per service over the last 7 days
-npx wrangler d1 execute music_links --remote --command \
+npx wrangler d1 execute unison --remote --command \
   "SELECT service, outcome, COUNT(*) AS n FROM misses
    WHERE created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-7 days')
    GROUP BY service, outcome ORDER BY service, n DESC"
 
 # Most common reject reasons for search fallbacks
-npx wrangler d1 execute music_links --remote --command \
+npx wrangler d1 execute unison --remote --command \
   "SELECT service, substr(note, 1, 60) AS reason, COUNT(*) AS n FROM misses
    WHERE outcome = 'search' GROUP BY service, reason ORDER BY n DESC LIMIT 20"
 
 # Fuzzy matches closest to the threshold (worth spot-checking)
-npx wrangler d1 execute music_links --remote --command \
+npx wrangler d1 execute unison --remote --command \
   "SELECT source_title, source_artist, candidate_title, candidate_artist, source_duration_ms,
           candidate_duration_ms, score FROM misses WHERE outcome = 'fuzzy' ORDER BY score ASC LIMIT 20"
 
 # Upstream errors (rate limits, timeouts)
-npx wrangler d1 execute music_links --remote --command \
+npx wrangler d1 execute unison --remote --command \
   "SELECT service, note, COUNT(*) AS n FROM misses WHERE outcome = 'error' GROUP BY service, note ORDER BY n DESC"
 ```
 

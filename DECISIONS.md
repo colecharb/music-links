@@ -21,7 +21,7 @@ Each entry: the decision, why, and the alternative considered.
 
 ## Network
 
-6. **Honest User-Agent** (`music-links/0.1 (+repo url)`) on every upstream request. No spoofing of browser
+6. **Honest User-Agent** (`unison/0.1 (+repo url)`) on every upstream request. No spoofing of browser
    or crawler user agents. Spotify serves full meta tags to it.
 7. **`npm run dev:proxied` / smoke script use wrangler's `unstable_startWorker` with an `outboundService`**
    that forwards the worker's upstream requests through Node's `fetch` (`NODE_USE_ENV_PROXY=1`). workerd

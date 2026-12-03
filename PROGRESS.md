@@ -29,7 +29,7 @@
 - **Reviews:** an independent five-reviewer pass with adversarial verification confirmed 23 findings (6
   that could produce wrong direct links). All are fixed, and the fixes were themselves verified.
 - README (setup, secrets, deploy, misses-log queries), DECISIONS.md (40+ decisions with reasons).
-- **Deployed** (2026-12-03) to https://music-links.colecharb.workers.dev: KV namespace and D1 database
+- **Deployed** (2026-12-03) to https://unison.colecharb.workers.dev (renamed from music-links): KV namespace and D1 database
   created (ids in `wrangler.toml`), migrations applied remotely, per-IP rate limit on new resolutions added.
 
 ## In progress

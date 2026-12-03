@@ -6,7 +6,7 @@ import type { ResolvedEntry, Service, SourceRef } from './types';
 
 type Html = ReturnType<typeof html>;
 
-export const SITE_NAME = 'music-links';
+export const SITE_NAME = 'Unison';
 /** Rendered art size; the img carries it as width/height so the layout never shifts. */
 export const ART_SIZE_PX = 300;
 /** Link previews cut long descriptions anyway; keep ours whole. */
@@ -33,16 +33,22 @@ export interface ServiceButton {
   direct: boolean;
 }
 
-const CSS = `:root{--bg:${THEME_COLOR_LIGHT};--fg:#111;--mut:#5f6368;--line:#d0d3d7;--btn:#111;--btnfg:#fff}
-@media(prefers-color-scheme:dark){:root{--bg:${THEME_COLOR_DARK};--fg:#f1f1f1;--mut:#a0a4a8;--line:#3a3d40;--btn:#f1f1f1;--btnfg:#111}}
+const CSS = `:root{--bg:${THEME_COLOR_LIGHT};--fg:#111;--mut:#6b6f76;--line:#e3e5e8;--field:#f3f4f6;--btn:#111;--btnfg:#fff;--errc:#c5221f}
+@media(prefers-color-scheme:dark){:root{--bg:${THEME_COLOR_DARK};--fg:#f1f1f1;--mut:#9aa0a6;--line:#2f3236;--field:#1e2022;--btn:#f1f1f1;--btnfg:#111;--errc:#f28b82}}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%}
-main{max-width:440px;margin:0 auto;padding:24px 16px 32px;text-align:center}
+body{margin:0;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%}
+.top{width:100%;max-width:640px;margin:0 auto;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.logo{font-weight:800;font-size:1.125rem;letter-spacing:-.02em;text-decoration:none}
+.new{padding:8px 14px;border:1px solid var(--line);border-radius:999px;font-size:.875rem;font-weight:600;text-decoration:none;white-space:nowrap}
+.new:hover,.copy:hover{background:var(--field)}
+main{flex:1;width:100%;max-width:440px;margin:0 auto;padding:8px 16px 40px;text-align:center}
+.center{display:flex;flex-direction:column;justify-content:center;padding-bottom:12vh}
 h1{font-size:1.5rem;line-height:1.2;margin:0}
+.home h1{font-size:2.75rem;font-weight:800;letter-spacing:-.04em}
 h1,p,.btn{overflow-wrap:anywhere}
 p{margin:6px 0 0}
 a{color:inherit}
-.art{display:block;width:100%;max-width:${ART_SIZE_PX}px;height:auto;aspect-ratio:1;margin:0 auto 20px;border-radius:8px;background:var(--line);object-fit:cover}
+.art{display:block;width:100%;max-width:${ART_SIZE_PX}px;height:auto;aspect-ratio:1;margin:8px auto 20px;border-radius:10px;background:var(--line);object-fit:cover}
 .artist{font-size:1.1rem}
 .mut,.album{color:var(--mut)}.album{font-size:.875rem}
 ul{list-style:none;margin:24px 0 0;padding:0;display:grid;gap:10px}
@@ -51,14 +57,25 @@ ul{list-style:none;margin:24px 0 0;padding:0;display:grid;gap:10px}
 .tools{margin-top:24px;font-size:.875rem}
 .copy{padding:8px 16px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--fg);font:inherit;cursor:pointer}
 .small{margin-top:16px;font-size:.875rem;color:var(--mut)}
-footer{margin-top:32px;font-size:.75rem;color:var(--mut)}
-form{margin-top:24px;display:grid;gap:12px}
-input{width:100%;padding:14px 16px;border:2px solid var(--line);border-radius:12px;background:none;color:var(--fg);font:inherit;text-align:left}
-.err{margin:0;color:#c5221f}@media(prefers-color-scheme:dark){.err{color:#f28b82}}
-a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #4c8bf5;outline-offset:2px}`;
+form{margin-top:28px}
+.field{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 18px;background:var(--field);border:2px solid transparent;border-radius:16px}
+.field:focus-within{border-color:var(--fg)}
+.field:has([aria-invalid]){border-color:var(--errc)}
+.field input{flex:1;min-width:0;padding:10px 0;border:0;background:none;color:var(--fg);font:inherit;text-align:left;outline:none}
+.field input::placeholder{color:var(--mut)}
+.go{flex:none;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:12px;background:var(--btn);color:var(--btnfg);cursor:pointer}
+.err{margin:10px 0 0;text-align:left;color:var(--errc)}
+.services{margin-top:16px;font-size:.8125rem;color:var(--mut)}
+a:focus-visible,button:focus-visible{outline:3px solid #4c8bf5;outline-offset:2px}`;
 
 // The copy button is hidden until this runs, so without JS there is no dead control.
 const COPY_SCRIPT = `(function(){var b=document.getElementById('copy');if(!b)return;var t=b.textContent,u=b.getAttribute('data-url');b.hidden=false;b.onclick=function(){function done(){b.textContent='Copied';setTimeout(function(){b.textContent=t},${COPIED_LABEL_MS})}function ask(){prompt('Copy this link:',u)}if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(u).then(done,ask);else ask()}})()`;
+
+// Back/forward restores the typed link (bfcache or form restoration); show the page as served instead:
+// empty, or the rejected value after an error.
+const HOME_SCRIPT = `(function(){var i=document.querySelector('input[name=u]');if(!i)return;addEventListener('pageshow',function(e){var n=performance.getEntriesByType&&performance.getEntriesByType('navigation')[0];if(e.persisted||(n&&n.type==='back_forward'))i.value=i.defaultValue})})()`;
+
+const ARROW = raw('<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>');
 
 /** The share page's button target: the go route records the visitor's choice, then redirects. */
 export function goPath(service: Service, ref: SourceRef): string {
@@ -136,10 +153,10 @@ ${serviceButtons(entry, ref).map(
 )}</ul>
 <p class="tools"><button type="button" id="copy" class="copy" data-url="${canonicalUrl}" hidden>Copy link</button></p>
 <p class="small"><a href="${withStay(canonicalUrl)}">Choose a different service</a></p>
-<footer><a href="${origin}/">${SITE_NAME}</a></footer>
 <script>${raw(COPY_SCRIPT)}</script>`;
 
-  return layout({ title, head, body });
+  const top = html`<a class="logo" href="${origin}/">${SITE_NAME}</a><a class="new" href="${origin}/">+ New link</a>`;
+  return layout({ title, head, body, top });
 }
 
 export async function renderHomePage(o: { error?: string; value?: string } = {}): Promise<string> {
@@ -147,13 +164,14 @@ export async function renderHomePage(o: { error?: string; value?: string } = {})
 <meta property="og:title" content="${SITE_NAME}">
 <meta property="og:description" content="One link for every music service.">`;
   const body = html`<h1>${SITE_NAME}</h1>
-<p class="mut">One link for every music service. Works with Spotify, Apple Music, Deezer and YouTube links.</p>
+<p class="mut">One link that opens on every music service.</p>
 <form method="get" action="/">
-<input name="u" type="text" inputmode="url" placeholder="${HOME_PLACEHOLDER}" aria-label="Song or album link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" autofocus required${o.value ? html` value="${o.value}"` : ''}${o.error ? raw(' aria-invalid="true" aria-describedby="err"') : ''}>
+<div class="field"><input name="u" type="text" inputmode="url" placeholder="${HOME_PLACEHOLDER}" aria-label="Song or album link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" autofocus required${o.value ? html` value="${o.value}"` : ''}${o.error ? raw(' aria-invalid="true" aria-describedby="err"') : ''}><button type="submit" class="go" aria-label="Get links">${ARROW}</button></div>
 ${o.error ? html`<p id="err" class="err" role="alert">${o.error}</p>
-` : ''}<button type="submit" class="btn">Get links</button>
-</form>`;
-  return layout({ title: SITE_NAME, head, body });
+` : ''}</form>
+<p class="services">Spotify · Apple Music · Deezer · YouTube</p>
+<script>${raw(HOME_SCRIPT)}</script>`;
+  return layout({ title: SITE_NAME, head, body, mainClass: 'home center' });
 }
 
 export async function renderErrorPage(o: { status: number; title: string; message: string }): Promise<string> {
@@ -164,10 +182,10 @@ export async function renderErrorPage(o: { status: number; title: string; messag
 <h1>${o.title}</h1>
 <p>${o.message}</p>
 <ul>${retry ? html`<li>${retry}</li>` : ''}<li><a class="btn alt" href="/">Paste another link</a></li></ul>`;
-  return layout({ title: `${o.title} · ${SITE_NAME}`, head, body });
+  return layout({ title: `${o.title} · ${SITE_NAME}`, head, body, mainClass: 'center' });
 }
 
-async function layout(o: { title: string; head: Html; body: Html }): Promise<string> {
+async function layout(o: { title: string; head: Html; body: Html; top?: Html; mainClass?: string }): Promise<string> {
   const page = html`<!doctype html>
 <html lang="en">
 <head>
@@ -181,7 +199,8 @@ ${o.head}
 <style>${raw(CSS)}</style>
 </head>
 <body>
-<main>
+${o.top ? html`<header class="top">${o.top}</header>
+` : ''}<main${o.mainClass ? html` class="${o.mainClass}"` : ''}>
 ${o.body}
 </main>
 </body>

@@ -20,7 +20,7 @@ export interface UpstreamCtx {
 }
 
 export const UPSTREAM_TIMEOUT_MS = 2500;
-export const USER_AGENT = 'music-links/0.1 (+https://github.com/colecharb/music-links)';
+export const USER_AGENT = 'unison/0.1 (+https://github.com/colecharb/music-links)';
 
 export class UpstreamError extends Error {
   constructor(
