@@ -227,3 +227,8 @@ Each entry: the decision, why, and the alternative considered.
     while neighbouring requests with the same token succeeded, and iTunes is throttled from Cloudflare's
     shared IPs, so giving up on MusicKit for long costs more than a wasted call. The status, endpoint path
     (no query) and a body snippet of each refusal are logged to tell Apple's own errors from a block.
+48. **A leader matches their ensemble on the other side** ("Agustin Pereyra Lucena" / "Agustin Pereyra
+    Lucena Quartet", "Bill Evans" / "Bill Evans Trio"): services credit jazz and classical records both
+    ways. Only one side may carry the suffix (a trio and a quintet of one leader stay different), and the
+    leader must keep two words, so one-word group names ("Kronos Quartet") never shrink to another act.
+    Title and duration still have to agree.

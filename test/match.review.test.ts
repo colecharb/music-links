@@ -256,6 +256,26 @@ describe('review: real catalog data', () => {
     expect(verifyTrackById(live, sameIsrc, { strict: true }).reject).toMatch(/^version: live on /);
   });
 
+  // Agustin Pereyra Lucena, "La Rana": Spotify credits the leader, Apple the quartet (same ms duration).
+  it('La Rana: a leader matches their ensemble credited on the other side', () => {
+    const spotify = track({ title: 'La Rana', artists: ['Agustin Pereyra Lucena'], artist: 'Agustin Pereyra Lucena', durationMs: 299_830 });
+    const apple = track({ id: 'am', title: 'La Rana', artists: ['Agustin Pereyra Lucena Quartet'], artist: 'Agustin Pereyra Lucena Quartet', durationMs: 299_830 });
+    expect(scoreTrack(spotify, apple).reject).toBeUndefined();
+    expect(scoreTrack(spotify, apple).score).toBeGreaterThanOrEqual(ACCEPT_TRACK);
+    expect(scoreTrack(apple, spotify).reject).toBeUndefined();
+  });
+
+  it.each([
+    ['Bill Evans', 'Bill Evans Trio', true],
+    ['Count Basie', 'Count Basie Big Band', true],
+    ['Steve Miller', 'Steve Miller Band', true],
+    ['Bill Evans Trio', 'Bill Evans Quintet', false], // two ensembles of one leader
+    ['Kronos', 'Kronos Quartet', false], // one-word name: could be another act
+    ['Bill Evans', 'Bill Evans Trio Live', false],
+  ])('ensemble credits: %s vs %s -> %s', (a, b, same) => {
+    expect(artistMatch({ artists: [a], artist: a }, { artists: [b], artist: b }).match).toBe(same);
+  });
+
   // David Matthews, "Arrakis" (USSM11700560): 367 s on Apple and Spotify, 363 s on Deezer.
   it('Arrakis: a source-ISRC hit may differ by up to 2% of the duration', () => {
     const dm = { artists: ['David Matthews'], artist: 'David Matthews', album: 'Dune', isrc: 'USSM11700560' };

@@ -4,6 +4,7 @@ import type { AlbumMeta, AlbumType, ItemMeta, TrackMeta } from './types';
 import {
   artistPieces,
   bigramDice,
+  ensembleLeader,
   fold,
   parseAlbumTitle,
   parseTitle,
@@ -177,11 +178,16 @@ function sameSpelling(a: string, b: string): boolean {
 
 /**
  * Same artist name (folded input): equal, equal ignoring spaces ("jay z"/"jayz"), nearly identical
- * spelling, or the same name in Cyrillic/Greek and Latin ("Кино"/"Kino"). No containment.
+ * spelling, the same name in Cyrillic/Greek and Latin ("Кино"/"Kino"), or a leader and their ensemble
+ * on one side only ("Bill Evans"/"Bill Evans Trio", not "Bill Evans Trio"/"Bill Evans Quintet"). No
+ * other containment.
  */
 export function sameArtistName(a: string, b: string): boolean {
   if (!a || !b) return false;
   if (sameSpelling(a, b)) return true;
+  const la = ensembleLeader(a);
+  const lb = ensembleLeader(b);
+  if ((la && !lb && sameSpelling(la, b)) || (lb && !la && sameSpelling(a, lb))) return true;
   const ta = transliterate(a);
   const tb = transliterate(b);
   if (ta === a && tb === b) return false;
