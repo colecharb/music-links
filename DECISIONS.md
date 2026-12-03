@@ -218,3 +218,8 @@ Each entry: the decision, why, and the alternative considered.
     not take the site down), and requests without `cf-connecting-ip` (local tools only) skip it. Counts are
     per Cloudflare location and approximate, which is fine for protecting upstream quotas. *Alternative:*
     a WAF rate-limiting rule, which needs a custom domain (zone) and can't tell cache hits from misses.
+47. **MusicKit refusals are retried once before falling back to iTunes**, tokens are backdated 60 s, and
+    the fallback cooldown is 60 s (was 5 min). Live, a new key got intermittent HTTP 401s (empty body)
+    while neighbouring requests with the same token succeeded, and iTunes is throttled from Cloudflare's
+    shared IPs, so giving up on MusicKit for long costs more than a wasted call. The status, endpoint path
+    (no query) and a body snippet of each refusal are logged to tell Apple's own errors from a block.

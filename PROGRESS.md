@@ -38,9 +38,13 @@
 
 ## Blocked
 
-- **MusicKit secrets not yet set in production** (to be added in the Cloudflare dashboard); until then the
-  deployed worker uses the iTunes fallback.
-- **MusicKit not exercised live:** no Apple developer credentials here, so every live run used the iTunes
+- **MusicKit in production is intermittent** (2026-12-03): the key is set and most calls succeed (exact
+  Apple links live), but Apple answers some calls with HTTP 401 and an empty body, sometimes twice in a
+  row, which falls back to iTunes (throttled from Cloudflare). Likely the key being minutes old; recheck
+  the `Apple MusicKit HTTP 401` warnings in Workers logs before changing anything.
+- **Deezer quota from Cloudflare:** Deezer's per-IP quota (`Quota limit exceeded`, code 4) is shared with
+  other Workers on the same egress IPs; Deezer-sourced links occasionally 502 and work on reload.
+- **MusicKit fixtures:** no Apple developer credentials here, so every live run used the iTunes
   fallback. The MusicKit code is tested against fixtures written from Apple's documented format; one run
   with real secrets (`npm run smoke` with `.dev.vars` filled) would confirm it, especially `playParams`
   filtering and the UPC format `filter[upc]` accepts.
