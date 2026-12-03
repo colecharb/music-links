@@ -6,14 +6,21 @@ compatibility_date = "2026-08-15"
 # namespace (see README) and put its id here.
 [[kv_namespaces]]
 binding = "LINKS"
-id = "00000000000000000000000000000000"
+id = "fb46f0aa164348d7916ccaf18005f3d7"
 
 # Misses log. `wrangler dev` uses a local SQLite file under .wrangler/.
 [[d1_databases]]
 binding = "DB"
 database_name = "music_links"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "c1eb1ef3-1698-44e7-8695-a366b5617026"
 migrations_dir = "migrations"
+
+# Per-IP limit on new resolutions (cache misses), the only requests that spend upstream API quota.
+# Cached links are never limited. `period` must be 10 or 60 seconds.
+[[ratelimits]]
+name = "RESOLVE_LIMITER"
+namespace_id = "1001"
+simple = { limit = 30, period = 60 }
 
 [observability]
 enabled = true

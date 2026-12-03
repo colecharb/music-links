@@ -208,3 +208,13 @@ Each entry: the decision, why, and the alternative considered.
     existing mappings in the same D1 batch, which closes the learn/wait race. A patched entry's TTL
     restarts. *Alternative:* shorter TTLs for entries with a Spotify search link; simpler, but costs
     re-resolutions and still leaves gaps.
+
+## Deployment
+
+46. **Rate limit on new resolutions only:** 30 per minute per visitor IP (Workers rate-limit binding
+    `RESOLVE_LIMITER`), checked just before a resolve starts. Cached pages, button clicks on cached links
+    and joins of an in-flight resolve are never counted, so normal sharing never hits it; a burst of new
+    links from one IP gets a 429 page with `Retry-After: 60`. The limiter fails open (an outage of it must
+    not take the site down), and requests without `cf-connecting-ip` (local tools only) skip it. Counts are
+    per Cloudflare location and approximate, which is fine for protecting upstream quotas. *Alternative:*
+    a WAF rate-limiting rule, which needs a custom domain (zone) and can't tell cache hits from misses.

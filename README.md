@@ -131,6 +131,10 @@ npx wrangler deploy
 Then add a custom domain in the Cloudflare dashboard (Workers → music-links → Settings → Domains &
 Routes). Don't set `DEBUG_API` in production.
 
+New resolutions (cache misses) are limited to 30 per minute per visitor IP by the `RESOLVE_LIMITER`
+rate-limit binding in `wrangler.toml`; cached links are never limited. Over the limit, visitors get a
+429 page. Change `simple.limit` there and redeploy to adjust it (`period` can only be 10 or 60).
+
 ## The misses log
 
 Every Apple or Deezer outcome that isn't `exact` is a row in D1 `misses`: `fuzzy` (direct link from a

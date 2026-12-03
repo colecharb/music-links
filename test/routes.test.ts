@@ -30,10 +30,16 @@ const noUpstream: FetchFn = async (url) => {
   throw new Error(`unexpected upstream call: ${url}`);
 };
 
-async function request(path: string, init: RequestInit = {}, fetchFn: FetchFn = noUpstream, origin = 'http://localhost') {
+async function request(
+  path: string,
+  init: RequestInit = {},
+  fetchFn: FetchFn = noUpstream,
+  origin = 'http://localhost',
+  envOverrides: Partial<typeof env> = {},
+) {
   const app = createApp({ fetch: fetchFn });
   const ctx = createExecutionContext();
-  const res = await app.fetch(new Request(origin + path, { redirect: 'manual', ...init }), env, ctx);
+  const res = await app.fetch(new Request(origin + path, { redirect: 'manual', ...init }), { ...env, ...envOverrides }, ctx);
   await waitOnExecutionContext(ctx);
   return res;
 }
@@ -196,6 +202,52 @@ describe('go route', () => {
 
   it('404s for unknown services', async () => {
     expect((await request(`/go/napster/sp/t/${SP_ID}`)).status).toBe(404);
+  });
+});
+
+describe('rate limit on new resolutions', () => {
+  const VISITOR = { headers: { 'cf-connecting-ip': '203.0.113.7' } };
+  const limiter = (outcome: () => Promise<{ success: boolean }>) => {
+    const keys: string[] = [];
+    const RESOLVE_LIMITER = {
+      limit: async ({ key }: { key: string }) => {
+        keys.push(key);
+        return outcome();
+      },
+    } as RateLimit;
+    return { keys, overrides: { RESOLVE_LIMITER } };
+  };
+
+  it('refuses a cache miss over the limit without calling upstream or caching', async () => {
+    const { keys, overrides } = limiter(async () => ({ success: false }));
+    const res = await request('/sp/t/2222222222222222222222', VISITOR, noUpstream, 'http://localhost', overrides);
+    expect(res.status).toBe(429);
+    expect(res.headers.get('retry-after')).toBe('60');
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(await res.text()).toContain('Slow down');
+    expect(keys).toEqual(['203.0.113.7']);
+    expect(await env.LINKS.get('sp:t:2222222222222222222222')).toBeNull();
+  });
+
+  it('never limits cached links', async () => {
+    const { keys, overrides } = limiter(async () => ({ success: false }));
+    const page = await request(`/sp/t/${SP_ID}`, VISITOR, noUpstream, 'http://localhost', overrides);
+    expect(page.status).toBe(200);
+    const go = await request(`/go/deezer/sp/t/${SP_ID}`, VISITOR, noUpstream, 'http://localhost', overrides);
+    expect(go.status).toBe(302);
+    expect(keys).toEqual([]);
+  });
+
+  it('fails open when the limiter errors', async () => {
+    const { overrides } = limiter(async () => {
+      throw new Error('limiter down');
+    });
+    const fetchFn: FetchFn = async () => {
+      throw new TypeError('network down');
+    };
+    // Gets past the limiter to the upstream call (which fails here: 502, not 429).
+    const res = await request('/sp/t/3333333333333333333333', VISITOR, fetchFn, 'http://localhost', overrides);
+    expect(res.status).toBe(502);
   });
 });
 

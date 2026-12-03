@@ -29,6 +29,8 @@
 - **Reviews:** an independent five-reviewer pass with adversarial verification confirmed 23 findings (6
   that could produce wrong direct links). All are fixed, and the fixes were themselves verified.
 - README (setup, secrets, deploy, misses-log queries), DECISIONS.md (40+ decisions with reasons).
+- **Deployed** (2026-12-03) to https://music-links.colecharb.workers.dev: KV namespace and D1 database
+  created (ids in `wrangler.toml`), migrations applied remotely, per-IP rate limit on new resolutions added.
 
 ## In progress
 
@@ -36,6 +38,8 @@
 
 ## Blocked
 
+- **MusicKit secrets not yet set in production** (to be added in the Cloudflare dashboard); until then the
+  deployed worker uses the iTunes fallback.
 - **MusicKit not exercised live:** no Apple developer credentials here, so every live run used the iTunes
   fallback. The MusicKit code is tested against fixtures written from Apple's documented format; one run
   with real secrets (`npm run smoke` with `.dev.vars` filled) would confirm it, especially `playParams`

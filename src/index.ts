@@ -25,6 +25,11 @@ const MEMORY_TTL_MS = 5 * 60 * 1000;
 const MEMORY_MAX = 500;
 /** Longer than any resolve can take (a few sequential 2.5 s upstream calls). */
 const INFLIGHT_MAX_MS = 20 * 1000;
+/** Matches the RESOLVE_LIMITER period in wrangler.toml. */
+const RATE_LIMIT_PERIOD_S = 60;
+
+/** A visitor started too many new resolutions; cached links are never limited. */
+class RateLimited extends Error {}
 
 const PLATFORM_NAMES: Record<SourceRef['platform'], string> = {
   sp: SERVICE_NAMES.spotify,
@@ -61,9 +66,17 @@ export function createApp(deps: AppDeps = {}) {
   /** Resolve once per key per isolate at a time; persist the result in the background. */
   async function resolveAndStore(c: C, ref: SourceRef): Promise<ResolveResult> {
     const key = cacheKey(ref);
-    const running = inflight.get(key);
-    // A resolve whose request was cancelled could hang; never join one that is older than possible.
-    if (running && Date.now() - running.at < INFLIGHT_MAX_MS) return running.p;
+    const joinable = () => {
+      const running = inflight.get(key);
+      // A resolve whose request was cancelled could hang; never join one that is older than possible.
+      return running && Date.now() - running.at < INFLIGHT_MAX_MS ? running.p : undefined;
+    };
+    const running = joinable();
+    if (running) return running;
+    // Only a resolve that actually starts counts against the visitor's limit.
+    if (!(await allowResolve(c))) throw new RateLimited();
+    const started = joinable(); // another request may have started one while the limiter answered
+    if (started) return started;
     const xref = d1Xref(c.env.DB);
     const p = upstream(c)
       .then((ctx) => resolveRef(ctx, ref, { xref }))
@@ -108,6 +121,18 @@ export function createApp(deps: AppDeps = {}) {
   async function failurePage(c: C, ref: SourceRef, err: unknown) {
     const where = PLATFORM_NAMES[ref.platform];
     const what = ref.kind === 'track' ? 'song' : 'album';
+    if (err instanceof RateLimited) {
+      c.header('retry-after', String(RATE_LIMIT_PERIOD_S));
+      c.header('cache-control', 'no-store');
+      return c.html(
+        await renderErrorPage({
+          status: 429,
+          title: 'Slow down',
+          message: 'Too many new links from your network in the last minute. Try again in a minute.',
+        }),
+        429,
+      );
+    }
     if (err instanceof UpstreamError && err.status === 404) {
       return c.html(
         await renderErrorPage({ status: 404, title: 'Not found', message: `We couldn't find that ${what} on ${where}.` }),
@@ -164,7 +189,7 @@ export function createApp(deps: AppDeps = {}) {
     try {
       return c.json(await resolveAndStore(c, ref));
     } catch (err) {
-      const status = err instanceof UpstreamError && err.status === 404 ? 404 : 502;
+      const status = err instanceof RateLimited ? 429 : err instanceof UpstreamError && err.status === 404 ? 404 : 502;
       return c.json({ error: String(err) }, status);
     }
   });
@@ -217,6 +242,19 @@ export function createApp(deps: AppDeps = {}) {
 
 function notFound() {
   return renderErrorPage({ status: 404, title: 'Not found', message: 'There is nothing at this address.' });
+}
+
+/** Per-IP limit on new resolutions. Fails open: a limiter outage must not take the site down.
+ *  Cloudflare always sets cf-connecting-ip on visitor requests; only local tools lack it. */
+async function allowResolve(c: C): Promise<boolean> {
+  const ip = c.req.header('cf-connecting-ip');
+  if (!ip || !c.env.RESOLVE_LIMITER) return true;
+  try {
+    return (await c.env.RESOLVE_LIMITER.limit({ key: ip })).success;
+  } catch (err) {
+    console.error('rate limiter failed', err);
+    return true;
+  }
 }
 
 /** waitUntil when there is an execution context (always in Workers); logging failures never surface. */
