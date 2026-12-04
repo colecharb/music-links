@@ -164,19 +164,19 @@ Each entry: the decision, why, and the alternative considered.
     else 6 hours. Upstream failures are not cached at all (502 page, retry on reload); a missing source
     item is a 404.
 34. **In-isolate memory cache (5 min, 500 entries) and in-flight dedupe** in front of KV. KV writes land in
-    the background and aren't instantly visible, so the button click right after a first view would
-    otherwise resolve everything again. *Alternative:* embed target URLs in the page, which would bypass
-    the go route that sets the preference cookie.
-35. **`pref` cookie is also HttpOnly** (nothing on the page needs to read it).
+    the background and aren't instantly visible, so a reload right after a first view would otherwise
+    resolve everything again.
+35. **No preferred-service redirect; buttons link straight to each service.** An earlier version
+    remembered the last button tapped (a `pref` cookie set by `/go/…`) and redirected later share pages
+    to that service. On iPhone the redirect opened the service's website instead of its app: iOS opens
+    an app for a tapped link, not for a server redirect. Now every visitor sees the page, and each button
+    is a plain link to the service, which is what opens the app. `/go/:service/…` remains as a plain
+    redirect (no cookie) for pages rendered before the change; old `pref` cookies and `?stay` are ignored.
 36. **`/api/resolve/:p/:k/:id`** returns the full resolution with diagnostics for the smoke script. It
     is disabled unless `DEBUG_API=1`, because it bypasses the cache.
 37. **Art:** the source's art, except YouTube sources, which use square cover art from a match when one
     exists instead of a letterboxed 480×360 video thumbnail.
 
-34a. **The link's creator always sees the share page.** `/?u=` redirects to `/:p/:k/:id?stay`, so a saved
-    preferred service doesn't bounce the creator away from the copy button. The canonical, copied and
-    previewed URLs carry no `?stay`. The prefix trick keeps its plain 301, since prefixed URLs are also
-    shared with recipients.
 34b. **Private or non-embeddable YouTube videos** (oEmbed 401/403) are a 404 page, not "try again".
 
 ## Page

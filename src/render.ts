@@ -1,7 +1,7 @@
 // Server-rendered pages. Each page is one small self-contained response: inline CSS, and on the
 // share page one tiny inline script. Every interpolation goes through hono/html, which escapes it.
 import { html, raw } from 'hono/html';
-import { CODE_BY_KIND, isDirect, SERVICE_NAMES, SERVICES } from './types';
+import { isDirect, SERVICE_NAMES, SERVICES } from './types';
 import type { ResolvedEntry, Service, SourceRef } from './types';
 
 type Html = ReturnType<typeof html>;
@@ -20,7 +20,6 @@ export const LISTEN_ON = `Listen on ${SERVICES.map((s) => SERVICE_NAMES[s]).join
 
 export interface SharePageOptions {
   entry: ResolvedEntry;
-  ref: SourceRef;
   canonicalUrl: string;
   /** absolute origin, e.g. https://example.com */
   origin: string;
@@ -43,6 +42,7 @@ body{margin:0;min-height:100vh;min-height:100svh;display:flex;flex-direction:col
 .new:hover,.copy:hover{background:var(--field)}
 main{flex:1;width:100%;max-width:440px;margin:0 auto;padding:8px 16px 40px;text-align:center}
 .center{display:flex;flex-direction:column;justify-content:center;padding-bottom:12vh}
+@media(min-height:320px){.lock{overflow:hidden;overscroll-behavior:none}}
 h1{font-size:1.5rem;line-height:1.2;margin:0}
 .home h1{font-size:2.75rem;font-weight:800;letter-spacing:-.04em}
 h1,p,.btn{overflow-wrap:anywhere}
@@ -77,17 +77,14 @@ const HOME_SCRIPT = `(function(){var i=document.querySelector('input[name=u]');i
 
 const ARROW = raw('<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>');
 
-/** The share page's button target: the go route records the visitor's choice, then redirects. */
-export function goPath(service: Service, ref: SourceRef): string {
-  return `/go/${service}/${ref.platform}/${CODE_BY_KIND[ref.kind]}/${encodeURIComponent(ref.id)}`;
-}
-
-/** Direct links first (in SERVICES order), then search fallbacks (in SERVICES order). */
-export function serviceButtons(entry: ResolvedEntry, ref: SourceRef): ServiceButton[] {
+/** Direct links first (in SERVICES order), then search fallbacks (in SERVICES order). Each button links
+ *  straight to the service: iOS opens the app for a tapped link, not for a redirect. */
+export function serviceButtons(entry: ResolvedEntry): ServiceButton[] {
   const all = SERVICES.map((service) => {
-    const direct = isDirect(entry.links[service]);
+    const link = entry.links[service];
+    const direct = isDirect(link);
     const name = SERVICE_NAMES[service];
-    return { service, href: goPath(service, ref), label: direct ? name : `Search on ${name}`, direct };
+    return { service, href: link.url, label: direct ? name : `Search on ${name}`, direct };
   });
   return [...all.filter((b) => b.direct), ...all.filter((b) => !b.direct)];
 }
@@ -117,7 +114,7 @@ export function describeEntry(entry: ResolvedEntry): string {
 }
 
 export async function renderSharePage(o: SharePageOptions): Promise<string> {
-  const { entry, ref, canonicalUrl, origin } = o;
+  const { entry, canonicalUrl, origin } = o;
   const title = displayTitle(entry);
   const description = describeEntry(entry);
   const art = safeHttpUrl(entry.art);
@@ -147,12 +144,11 @@ ${art ? html`<meta name="twitter:image" content="${art}">
 <p class="artist" dir="auto">${entry.artist}</p>
 ${album ? html`<p class="album" dir="auto">${album}</p>` : ''}
 <ul>
-${serviceButtons(entry, ref).map(
+${serviceButtons(entry).map(
   (b) => html`<li><a class="${b.direct ? 'btn' : 'btn alt'}" href="${b.href}" rel="nofollow">${b.label}</a></li>
 `,
 )}</ul>
 <p class="tools"><button type="button" id="copy" class="copy" data-url="${canonicalUrl}" hidden>Copy link</button></p>
-<p class="small"><a href="${withStay(canonicalUrl)}">Choose a different service</a></p>
 <script>${raw(COPY_SCRIPT)}</script>`;
 
   const top = html`<a class="logo" href="${origin}/">${SITE_NAME}</a><a class="new" href="${origin}/">+ New link</a>`;
@@ -171,7 +167,8 @@ ${o.error ? html`<p id="err" class="err" role="alert">${o.error}</p>
 ` : ''}</form>
 <p class="services">Spotify · Apple Music · Deezer · YouTube</p>
 <script>${raw(HOME_SCRIPT)}</script>`;
-  return layout({ title: SITE_NAME, head, body, mainClass: 'home center' });
+  // The home page always fits the screen: no scrolling or bounce (short landscape screens excepted).
+  return layout({ title: SITE_NAME, head, body, mainClass: 'home center', lock: true });
 }
 
 export async function renderErrorPage(o: { status: number; title: string; message: string }): Promise<string> {
@@ -185,9 +182,17 @@ export async function renderErrorPage(o: { status: number; title: string; messag
   return layout({ title: `${o.title} · ${SITE_NAME}`, head, body, mainClass: 'center' });
 }
 
-async function layout(o: { title: string; head: Html; body: Html; top?: Html; mainClass?: string }): Promise<string> {
+async function layout(o: {
+  title: string;
+  head: Html;
+  body: Html;
+  top?: Html;
+  mainClass?: string;
+  /** No page scrolling (for pages whose content always fits). */
+  lock?: boolean;
+}): Promise<string> {
   const page = html`<!doctype html>
-<html lang="en">
+<html lang="en"${o.lock ? raw(' class="lock"') : ''}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -206,10 +211,6 @@ ${o.body}
 </body>
 </html>`;
   return String(await page);
-}
-
-function withStay(url: string): string {
-  return url + (url.includes('?') ? '&stay' : '?stay');
 }
 
 function validYear(y: number | undefined): string | undefined {

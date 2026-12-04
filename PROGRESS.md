@@ -3,8 +3,8 @@
 ## Done
 
 - **Routes** (`src/index.ts`): home + `/?u=`, the prefix trick (`/https://…`, scheme-less, URL-encoded),
-  the share page `/:p/:k/:id` with the preferred-service redirect (cookie, direct links only, `?stay`),
-  `/go/:service/…` setting the `pref` cookie, error pages (404 for missing items, 502 "try again" for
+  the share page `/:p/:k/:id` with direct links to each service (no auto-redirect: on iOS it opened
+  websites instead of apps), `/go/:service/…` kept as a plain redirect, error pages (404 for missing items, 502 "try again" for
   outages, never cached), and a `DEBUG_API`-gated JSON resolve endpoint for the smoke script.
 - **Parsing** (`src/parse.ts`): every format in the brief plus URIs, embeds, legacy iTunes ids, redirector
   wrappers and short links (`spotify.link`, `link.deezer.com`, `deezer.page.link`, `apple.co`, …).

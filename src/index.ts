@@ -1,5 +1,4 @@
 import { Hono, type Context } from 'hono';
-import { getCookie, setCookie } from 'hono/cookie';
 import { UpstreamError, UPSTREAM_TIMEOUT_MS, type FetchFn, type UpstreamCtx } from './http';
 import { cacheKey, canonicalPath, extractUrlFromPath, parseInput, refFromParams } from './parse';
 import { renderErrorPage, renderHomePage, renderSharePage } from './render';
@@ -7,7 +6,7 @@ import { resolveRef, xrefIdentifiers, type ResolveResult } from './resolve';
 import { getAppleAuth } from './sources/apple';
 import { logMisses, readEntry, writeEntry } from './store';
 import type { AppEnv, ResolvedEntry, Service, SourceRef } from './types';
-import { isDirect, SERVICE_NAMES, SERVICES } from './types';
+import { SERVICE_NAMES, SERVICES } from './types';
 import { d1Xref, recordXref } from './xref';
 
 export interface AppDeps {
@@ -17,10 +16,8 @@ export interface AppDeps {
 
 type C = Context<{ Bindings: AppEnv }>;
 
-const PREF_COOKIE = 'pref';
-const PREF_MAX_AGE_S = 365 * 24 * 3600;
-/** Recently resolved entries kept in isolate memory: KV writes land asynchronously, and the
- *  button click that follows a page view must not trigger a second resolution. */
+/** Recently resolved entries kept in isolate memory: KV writes land asynchronously, and a reload
+ *  right after the first view must not trigger a second resolution. */
 const MEMORY_TTL_MS = 5 * 60 * 1000;
 const MEMORY_MAX = 500;
 /** Longer than any resolve can take (a few sequential 2.5 s upstream calls). */
@@ -155,11 +152,11 @@ export function createApp(deps: AppDeps = {}) {
     if (u === undefined) return c.html(await renderHomePage());
     const parsed = await parseInput(await upstream(c), u);
     if (!parsed.ok) return c.html(await renderHomePage({ error: parsed.error, value: u }), 400);
-    // The person creating the link must see the share page (and its copy button), even if they have a
-    // preferred service. The page's canonical and copied URLs carry no ?stay.
-    return c.redirect(`${canonicalPath(parsed.ref)}?stay`, 302);
+    return c.redirect(canonicalPath(parsed.ref), 302);
   });
 
+  // The buttons link straight to each service (a tapped link is what opens the app on iOS). This route
+  // stays for pages rendered before that, and for any old links to it.
   app.get('/go/:service/:p/:k/:id', async (c) => {
     const service = c.req.param('service') as Service;
     const ref = refFromParams(c.req.param('p'), c.req.param('k'), c.req.param('id'));
@@ -170,13 +167,6 @@ export function createApp(deps: AppDeps = {}) {
     } catch (err) {
       return failurePage(c, ref, err);
     }
-    setCookie(c, PREF_COOKIE, service, {
-      path: '/',
-      maxAge: PREF_MAX_AGE_S,
-      sameSite: 'Lax',
-      secure: new URL(c.req.url).protocol === 'https:',
-      httpOnly: true,
-    });
     c.header('cache-control', 'no-store');
     return c.redirect(entry.links[service].url, 302);
   });
@@ -203,20 +193,9 @@ export function createApp(deps: AppDeps = {}) {
     } catch (err) {
       return failurePage(c, ref, err);
     }
-
     const url = new URL(c.req.url);
-    const pref = getCookie(c, PREF_COOKIE) as Service | undefined;
-    c.header('vary', 'Cookie');
-    if (pref && SERVICES.includes(pref) && !url.searchParams.has('stay')) {
-      const link = entry.links[pref];
-      if (isDirect(link)) {
-        c.header('cache-control', 'private, no-store');
-        return c.redirect(link.url, 302);
-      }
-    }
-
     const canonicalUrl = url.origin + canonicalPath(ref);
-    return c.html(await renderSharePage({ entry, ref, canonicalUrl, origin: url.origin }));
+    return c.html(await renderSharePage({ entry, canonicalUrl, origin: url.origin }));
   });
 
   // Prefix trick: /https://open.spotify.com/track/..., /open.spotify.com/..., URL-encoded forms.

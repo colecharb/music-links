@@ -52,7 +52,7 @@ const ALBUM: ResolvedEntry = {
 
 function share(entry: ResolvedEntry, ref = TRACK_REF, extra: Partial<SharePageOptions> = {}) {
   const canonicalUrl = `${ORIGIN}/${ref.platform}/${ref.kind === 'track' ? 't' : 'a'}/${ref.id}`;
-  return renderSharePage({ entry, ref, canonicalUrl, origin: ORIGIN, ...extra });
+  return renderSharePage({ entry, canonicalUrl, origin: ORIGIN, ...extra });
 }
 
 interface El {
@@ -200,30 +200,30 @@ describe('share page body', () => {
   it('orders direct links first, then search fallbacks, each in service order', async () => {
     const buttons = await select(await share(TRACK), 'ul a');
     expect(buttons.map((b) => [b.text, b.attrs.href, b.attrs.class, b.attrs.rel])).toEqual([
-      ['Spotify', `/go/spotify/sp/t/${SP_ID}`, 'btn', 'nofollow'],
-      ['Deezer', `/go/deezer/sp/t/${SP_ID}`, 'btn', 'nofollow'],
-      ['Amazon Music', `/go/amazon/sp/t/${SP_ID}`, 'btn', 'nofollow'],
-      ['Search on Apple Music', `/go/apple/sp/t/${SP_ID}`, 'btn alt', 'nofollow'],
-      ['Search on YouTube Music', `/go/youtubeMusic/sp/t/${SP_ID}`, 'btn alt', 'nofollow'],
+      ['Spotify', 'https://direct.example/spotify/1', 'btn', 'nofollow'],
+      ['Deezer', 'https://direct.example/deezer/1', 'btn', 'nofollow'],
+      ['Amazon Music', 'https://direct.example/amazon/1', 'btn', 'nofollow'],
+      ['Search on Apple Music', 'https://search.example/apple?q=x', 'btn alt', 'nofollow'],
+      ['Search on YouTube Music', 'https://search.example/youtubeMusic?q=x', 'btn alt', 'nofollow'],
     ]);
   });
 
-  it('builds go links from the ref (album code a)', async () => {
+  it('links each button straight to its service (albums too)', async () => {
     const buttons = await select(await share(ALBUM, ALBUM_REF), 'ul a');
     expect(buttons.map((b) => b.attrs.href)).toEqual([
-      '/go/spotify/am/a/1444129774',
-      '/go/apple/am/a/1444129774',
-      '/go/deezer/am/a/1444129774',
-      '/go/youtubeMusic/am/a/1444129774',
-      '/go/amazon/am/a/1444129774',
+      'https://direct.example/spotify/1',
+      'https://direct.example/apple/1',
+      'https://direct.example/deezer/1',
+      'https://direct.example/youtubeMusic/1',
+      'https://search.example/amazon?q=x',
     ]);
     expect(buttons.at(-1)?.text).toBe('Search on Amazon Music');
   });
 
-  it('never exposes service URLs directly (all buttons go through the go route)', async () => {
-    const page = await share(TRACK);
-    expect(page).not.toContain('direct.example');
-    expect(page).not.toContain('search.example');
+  it('escapes link URLs in hrefs', async () => {
+    const entry = { ...TRACK, links: { ...TRACK.links, deezer: { url: 'https://www.deezer.com/search/a&b"c', match: 'search' as const } } };
+    const [deezer] = (await select(await share(entry), 'ul a')).filter((b) => b.text === 'Search on Deezer');
+    expect(deezer?.attrs.href).toBe('https://www.deezer.com/search/a&b"c');
   });
 
   it('has a copy button that is revealed and wired by the only script', async () => {
@@ -251,12 +251,6 @@ describe('share page body', () => {
       ['Unison', `${ORIGIN}/`],
       ['+ New link', `${ORIGIN}/`],
     ]);
-  });
-
-  it('links to the page with ?stay to choose a different service', async () => {
-    const page = await share(TRACK);
-    const stay = (await select(page, 'a')).find((a) => a.text === 'Choose a different service');
-    expect(stay?.attrs.href).toBe(`${ORIGIN}/sp/t/${SP_ID}?stay`);
   });
 
   it('escapes all interpolated text', async () => {
@@ -327,6 +321,13 @@ describe('home page', () => {
     expect(await select(page, '[role="alert"]')).toHaveLength(0);
     expect(await select(page, 'main.center')).toHaveLength(1);
     expect(await select(page, 'meta[name="color-scheme"]')).toHaveLength(1);
+  });
+
+  it('locks page scrolling on the home page only', async () => {
+    expect(await select(await renderHomePage(), 'html.lock')).toHaveLength(1);
+    expect(await select(await renderHomePage({ error: 'x', value: 'y' }), 'html.lock')).toHaveLength(1);
+    expect(await select(await share(TRACK), 'html.lock')).toHaveLength(0);
+    expect(await select(await renderErrorPage({ status: 404, title: 'Not found', message: 'x' }), 'html.lock')).toHaveLength(0);
   });
 
   it('shows an error and keeps the submitted value, escaped', async () => {

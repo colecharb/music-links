@@ -64,18 +64,7 @@ describe('home', () => {
     const u = encodeURIComponent(`https://open.spotify.com/intl-fr/track/${SP_ID}?si=abc`);
     const res = await request(`/?u=${u}`);
     expect(res.status).toBe(302);
-    expect(res.headers.get('location')).toBe(`/sp/t/${SP_ID}?stay`);
-  });
-
-  it('shows the share page to its creator even with a preferred service set', async () => {
-    const u = encodeURIComponent(`https://open.spotify.com/track/${SP_ID}`);
-    const first = await request(`/?u=${u}`, { headers: { cookie: 'pref=apple' } });
-    const res = await request(first.headers.get('location') ?? '', { headers: { cookie: 'pref=apple' } });
-    expect(res.status).toBe(200);
-    const html = await res.text();
-    // What gets copied and previewed is the canonical URL, without ?stay.
-    expect(html).toContain(`data-url="http://localhost/sp/t/${SP_ID}"`);
-    expect(html).toContain(`<link rel="canonical" href="http://localhost/sp/t/${SP_ID}">`);
+    expect(res.headers.get('location')).toBe(`/sp/t/${SP_ID}`);
   });
 
   it.each(['not a link', 'https://example.com/song/1', 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'])(
@@ -130,29 +119,22 @@ describe('share page', () => {
     expect(html).toContain('Ouelli El Darek — Khaled');
     expect(html).toContain('<h1 dir="auto">Ouelli El Darek</h1>'); // right-to-left titles keep their order
     expect(html).toContain(ENTRY.art);
-    expect(html).toContain(`/go/apple/sp/t/${SP_ID}`);
+    expect(html).toContain(`href="${ENTRY.links.apple.url}"`);
     expect(new TextEncoder().encode(html).length).toBeLessThan(15000);
   });
 
-  it('redirects to the preferred service when its match is direct', async () => {
+  it('always shows the page, even with a preference cookie from an earlier version', async () => {
     const res = await request(`/sp/t/${SP_ID}`, { headers: { cookie: 'pref=apple' } });
-    expect(res.status).toBe(302);
-    expect(res.headers.get('location')).toBe(ENTRY.links.apple.url);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('set-cookie')).toBeNull();
   });
 
-  it('stays on the page with ?stay', async () => {
-    const res = await request(`/sp/t/${SP_ID}?stay`, { headers: { cookie: 'pref=apple' } });
+  it('still serves old ?stay links, with the canonical URL to copy', async () => {
+    const res = await request(`/sp/t/${SP_ID}?stay`);
     expect(res.status).toBe(200);
-  });
-
-  it('never auto-redirects to a search link', async () => {
-    const res = await request(`/sp/t/${SP_ID}`, { headers: { cookie: 'pref=youtubeMusic' } });
-    expect(res.status).toBe(200);
-  });
-
-  it('ignores unknown preference values', async () => {
-    const res = await request(`/sp/t/${SP_ID}`, { headers: { cookie: 'pref=napster' } });
-    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain(`data-url="http://localhost/sp/t/${SP_ID}"`);
+    expect(html).toContain(`<link rel="canonical" href="http://localhost/sp/t/${SP_ID}">`);
   });
 
   it('falls through to the prefix handler for invalid ids', async () => {
@@ -187,20 +169,11 @@ describe('share page', () => {
 });
 
 describe('go route', () => {
-  it('sets the preference cookie and redirects to the stored link', async () => {
+  it('redirects to the stored link without setting a cookie (pages rendered before direct buttons)', async () => {
     const res = await request(`/go/deezer/sp/t/${SP_ID}`);
     expect(res.status).toBe(302);
     expect(res.headers.get('location')).toBe(ENTRY.links.deezer.url);
-    const cookie = res.headers.get('set-cookie') ?? '';
-    expect(cookie).toMatch(/^pref=deezer;/);
-    expect(cookie).toMatch(/Max-Age=31536000/);
-    expect(cookie).toMatch(/SameSite=Lax/);
-    expect(cookie).not.toMatch(/Secure/);
-  });
-
-  it('marks the cookie Secure over https', async () => {
-    const res = await request(`/go/deezer/sp/t/${SP_ID}`, {}, noUpstream, 'https://links.example');
-    expect(res.headers.get('set-cookie')).toMatch(/Secure/);
+    expect(res.headers.get('set-cookie')).toBeNull();
   });
 
   it('also redirects to search links', async () => {
