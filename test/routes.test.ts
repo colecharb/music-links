@@ -96,10 +96,18 @@ describe('prefix trick', () => {
     `/https://open.spotify.com/track/${SP_ID}?si=123`,
     `/open.spotify.com/track/${SP_ID}`,
     `/${encodeURIComponent(`https://open.spotify.com/track/${SP_ID}`)}`,
+    // iOS Shortcuts "URL Encode": ?, = and & escaped, : and / not.
+    `/https://open.spotify.com/track/${SP_ID}%3Fsi%3DQui67vvkS5qgQiB5FZNUkA%26utm_source%3Dnative-share-menu`,
   ])('%s -> 301 canonical', async (path) => {
     const res = await request(path);
     expect(res.status).toBe(301);
     expect(res.headers.get('location')).toBe(`/sp/t/${SP_ID}`);
+  });
+
+  it('reads a half-encoded Apple ?i= track link (iOS Shortcuts)', async () => {
+    const res = await request('/https://music.apple.com/us/album/sahra/1444129774%3Fi%3D1444130134');
+    expect(res.status).toBe(301);
+    expect(res.headers.get('location')).toBe('/am/t/1444130134');
   });
 
   it('keeps the embedded query string (Apple ?i= track links)', async () => {
