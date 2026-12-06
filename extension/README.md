@@ -8,9 +8,9 @@ are left alone.
 Works in Chrome, Edge and Firefox (128+) from the same files. Safari needs an Xcode wrapper app
 (`xcrun safari-web-extension-converter extension/`), not set up yet.
 
-## Before publishing
+## Unison address
 
-Set `DEFAULT_HOST` in `config.js` to the deployed Unison address. It can also be changed per browser
+`DEFAULT_HOST` in `config.js` is the deployed Unison address. It can be changed per browser
 under Advanced on the settings page, which is how to point it at `http://localhost:8787` while testing.
 
 ## Try it

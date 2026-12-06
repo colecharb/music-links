@@ -1,7 +1,7 @@
 // Shared by the content script, the background script and the settings page.
 var UNISON = {
   /** Where Unison is deployed. Overridable on the settings page (for local testing). */
-  DEFAULT_HOST: 'https://unison.example',
+  DEFAULT_HOST: 'https://unison.colecharb.workers.dev',
   SERVICES: [
     { id: 'apple', name: 'Apple Music' },
     { id: 'spotify', name: 'Spotify' },
