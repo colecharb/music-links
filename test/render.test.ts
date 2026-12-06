@@ -52,7 +52,7 @@ const ALBUM: ResolvedEntry = {
 
 function share(entry: ResolvedEntry, ref = TRACK_REF, extra: Partial<SharePageOptions> = {}) {
   const canonicalUrl = `${ORIGIN}/${ref.platform}/${ref.kind === 'track' ? 't' : 'a'}/${ref.id}`;
-  return renderSharePage({ entry, ref, canonicalUrl, origin: ORIGIN, ...extra });
+  return renderSharePage({ entry, canonicalUrl, origin: ORIGIN, ...extra });
 }
 
 interface El {
@@ -104,7 +104,7 @@ describe('share page head', () => {
     ['meta[property="og:description"]', 'content', `Song · Sahra · 1996 · ${LISTEN_ON}`],
     ['meta[property="og:type"]', 'content', 'music.song'],
     ['meta[property="og:url"]', 'content', `${ORIGIN}/sp/t/${SP_ID}`],
-    ['meta[property="og:site_name"]', 'content', 'music-links'],
+    ['meta[property="og:site_name"]', 'content', 'Unison'],
     ['meta[property="og:image"]', 'content', TRACK.art],
     ['meta[property="og:image:alt"]', 'content', 'Cover art for Ouelli El Darek by Khaled'],
     ['meta[name="twitter:card"]', 'content', 'summary'],
@@ -200,30 +200,30 @@ describe('share page body', () => {
   it('orders direct links first, then search fallbacks, each in service order', async () => {
     const buttons = await select(await share(TRACK), 'ul a');
     expect(buttons.map((b) => [b.text, b.attrs.href, b.attrs.class, b.attrs.rel])).toEqual([
-      ['Spotify', `/go/spotify/sp/t/${SP_ID}`, 'btn', 'nofollow'],
-      ['Deezer', `/go/deezer/sp/t/${SP_ID}`, 'btn', 'nofollow'],
-      ['Amazon Music', `/go/amazon/sp/t/${SP_ID}`, 'btn', 'nofollow'],
-      ['Search on Apple Music', `/go/apple/sp/t/${SP_ID}`, 'btn alt', 'nofollow'],
-      ['Search on YouTube Music', `/go/youtubeMusic/sp/t/${SP_ID}`, 'btn alt', 'nofollow'],
+      ['Spotify', 'https://direct.example/spotify/1', 'btn', 'nofollow'],
+      ['Deezer', 'https://direct.example/deezer/1', 'btn', 'nofollow'],
+      ['Amazon Music', 'https://direct.example/amazon/1', 'btn', 'nofollow'],
+      ['Search on Apple Music', 'https://search.example/apple?q=x', 'btn alt', 'nofollow'],
+      ['Search on YouTube Music', 'https://search.example/youtubeMusic?q=x', 'btn alt', 'nofollow'],
     ]);
   });
 
-  it('builds go links from the ref (album code a)', async () => {
+  it('links each button straight to its service (albums too)', async () => {
     const buttons = await select(await share(ALBUM, ALBUM_REF), 'ul a');
     expect(buttons.map((b) => b.attrs.href)).toEqual([
-      '/go/spotify/am/a/1444129774',
-      '/go/apple/am/a/1444129774',
-      '/go/deezer/am/a/1444129774',
-      '/go/youtubeMusic/am/a/1444129774',
-      '/go/amazon/am/a/1444129774',
+      'https://direct.example/spotify/1',
+      'https://direct.example/apple/1',
+      'https://direct.example/deezer/1',
+      'https://direct.example/youtubeMusic/1',
+      'https://search.example/amazon?q=x',
     ]);
     expect(buttons.at(-1)?.text).toBe('Search on Amazon Music');
   });
 
-  it('never exposes service URLs directly (all buttons go through the go route)', async () => {
-    const page = await share(TRACK);
-    expect(page).not.toContain('direct.example');
-    expect(page).not.toContain('search.example');
+  it('escapes link URLs in hrefs', async () => {
+    const entry = { ...TRACK, links: { ...TRACK.links, deezer: { url: 'https://www.deezer.com/search/a&b"c', match: 'search' as const } } };
+    const [deezer] = (await select(await share(entry), 'ul a')).filter((b) => b.text === 'Search on Deezer');
+    expect(deezer?.attrs.href).toBe('https://www.deezer.com/search/a&b"c');
   });
 
   it('has a copy button that is revealed and wired by the only script', async () => {
@@ -244,10 +244,16 @@ describe('share page body', () => {
     expect(() => new Function(js)).not.toThrow();
   });
 
-  it('links to the page with ?stay to choose a different service', async () => {
+  it('has a header with the wordmark and a new-link button, both to the home page', async () => {
     const page = await share(TRACK);
-    const stay = (await select(page, 'a')).find((a) => a.text === 'Choose a different service');
-    expect(stay?.attrs.href).toBe(`${ORIGIN}/sp/t/${SP_ID}?stay`);
+    const top = await select(page, 'header.top a');
+    expect(top.map((a) => [a.attrs.class, a.text, a.attrs.href])).toEqual([
+      ['logo', '', `${ORIGIN}/`],
+      ['new', '+ New link', `${ORIGIN}/`],
+    ]);
+    const mark = await select(page, 'header.top a.logo svg');
+    expect(mark).toHaveLength(1);
+    expect(mark[0]?.attrs).toMatchObject({ role: 'img', 'aria-label': 'Unison' });
   });
 
   it('escapes all interpolated text', async () => {
@@ -309,13 +315,32 @@ describe('home page', () => {
       inputmode: 'url',
       placeholder: 'Paste a song or album link',
     });
-    expect(inputs[0]?.attrs).toHaveProperty('autofocus');
+    expect(inputs[0]?.attrs).not.toHaveProperty('autofocus'); // focused by script, and only with a mouse or trackpad
     expect(inputs[0]?.attrs).toHaveProperty('required');
     expect(inputs[0]?.attrs).not.toHaveProperty('value');
-    expect(await select(page, 'button[type="submit"]')).toHaveLength(1);
+    const submit = await select(page, 'button[type="submit"]');
+    expect(submit).toHaveLength(1);
+    expect(submit[0]?.attrs['aria-label']).toBe('Get links');
     expect(await select(page, '[role="alert"]')).toHaveLength(0);
-    expect(await select(page, 'script')).toHaveLength(0);
+    expect(await select(page, 'main.center')).toHaveLength(1);
     expect(await select(page, 'meta[name="color-scheme"]')).toHaveLength(1);
+  });
+
+  it('titles the page with the wordmark, named for screen readers', async () => {
+    const page = await renderHomePage();
+    const mark = await select(page, 'h1 svg');
+    expect(mark).toHaveLength(1);
+    expect(mark[0]?.attrs).toMatchObject({ role: 'img', 'aria-label': 'Unison', viewbox: expect.any(String) });
+    // Strings and letters both take the text colour, so the mark follows light and dark mode.
+    expect(page).toContain('stroke="currentColor"');
+    expect(page).toContain('fill="currentColor"');
+  });
+
+  it('locks page scrolling on the home page only', async () => {
+    expect(await select(await renderHomePage(), 'html.lock')).toHaveLength(1);
+    expect(await select(await renderHomePage({ error: 'x', value: 'y' }), 'html.lock')).toHaveLength(1);
+    expect(await select(await share(TRACK), 'html.lock')).toHaveLength(0);
+    expect(await select(await renderErrorPage({ status: 404, title: 'Not found', message: 'x' }), 'html.lock')).toHaveLength(0);
   });
 
   it('shows an error and keeps the submitted value, escaped', async () => {
@@ -326,15 +351,37 @@ describe('home page', () => {
     expect(alerts[0]?.text).toBe(`That's not a <supported> link.`);
     expect(await attr(page, 'input', 'value')).toBe(value);
     expect(await attr(page, 'input', 'aria-describedby')).toBe(alerts[0]?.attrs.id);
-    expect(page).not.toContain('<script');
+    expect(page).not.toContain('<script>alert');
     expect(page).not.toContain('<supported>');
+  });
+});
+
+describe('home page input after Back', () => {
+  it('resets the input to its served value on back/forward, via the only script', async () => {
+    const scripts = await select(await renderHomePage(), 'script');
+    expect(scripts).toHaveLength(1);
+    const js = scripts[0]?.text ?? '';
+    expect(js).toContain("addEventListener('pageshow'");
+    expect(js).toContain('e.persisted');
+    expect(js).toContain("n.type==='back_forward'");
+    expect(js).toContain('i.value=i.defaultValue');
+    expect(js).toContain("if(matchMedia('(pointer:fine)').matches)i.focus()");
+    expect(() => new Function(js)).not.toThrow();
+  });
+
+  it('groups the wordmark and tagline, so phones can centre them above a bottom input, with no script', async () => {
+    const page = await renderHomePage();
+    expect(await select(page, 'div.brand h1 svg.wm')).toHaveLength(1);
+    expect((await select(page, 'div.brand p.mut'))[0]?.text).toBe('One link that opens on every music service.');
+    expect(page).toContain('.home:focus-within .brand::after{flex-grow:0}');
+    expect(page).not.toContain('visualViewport');
   });
 });
 
 describe('error page', () => {
   it('shows the status, title and message with a link home', async () => {
     const page = await renderErrorPage({ status: 404, title: 'Not found', message: "We couldn't find that song on Spotify." });
-    expect((await select(page, 'title'))[0]?.text).toBe('Not found · music-links');
+    expect((await select(page, 'title'))[0]?.text).toBe('Not found · Unison');
     expect((await select(page, 'h1'))[0]?.text).toBe('Not found');
     expect(page).toContain('404');
     expect((await select(page, 'p')).map((p) => p.text)).toContain("We couldn't find that song on Spotify.");

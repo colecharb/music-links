@@ -70,7 +70,7 @@ const describe = (i?: Item) =>
   i ? `${i.title} — ${i.artist}${i.album ? ` (${i.album})` : ''}${i.trackCount ? ` [${i.trackCount} tracks]` : ''}` : '';
 
 rmSync(STATE, { recursive: true, force: true });
-execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'music_links', '--local', '--persist-to', STATE], {
+execFileSync('npx', ['wrangler', 'd1', 'migrations', 'apply', 'unison', '--local', '--persist-to', STATE], {
   stdio: 'ignore',
   env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' },
 });

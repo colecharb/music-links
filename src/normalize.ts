@@ -678,6 +678,27 @@ export function splitArtists(names: string[]): string[] {
   return [...out];
 }
 
+/** Ensemble words a leader's name is credited with on some services and not others. "& His Orchestra"
+ *  and similar are already split off as separate pieces; this covers the plain suffix form. */
+export const ENSEMBLE_SUFFIXES: ReadonlySet<string> = new Set([
+  'trio', 'quartet', 'quintet', 'sextet', 'septet', 'octet', 'nonet',
+  'orchestra', 'orquesta', 'orchestre', 'orkestra', 'ensemble', 'band', 'big band', 'combo', 'group',
+]);
+
+/**
+ * The leader's name of a folded credit like "agustin pereyra lucena quartet" ("agustin pereyra lucena"),
+ * or undefined. The leader must keep at least two words, so group names built on one word ("kronos
+ * quartet", "the band") are never reduced to something that could be another act.
+ */
+export function ensembleLeader(name: string): string | undefined {
+  const tokens = name.split(' ');
+  for (const n of [2, 1]) {
+    if (tokens.length - n < 2) continue;
+    if (ENSEMBLE_SUFFIXES.has(tokens.slice(-n).join(' '))) return tokens.slice(0, -n).join(' ');
+  }
+  return undefined;
+}
+
 /** Raï honorifics and "The". Not "DJ"/"MC": "DJ Khaled" and "Khaled" are two artists. */
 export const HONORIFICS: ReadonlySet<string> = new Set(['cheb', 'cheba', 'chaba', 'cheikh', 'cheikha', 'the']);
 

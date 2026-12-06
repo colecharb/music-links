@@ -4,6 +4,7 @@ import type { AlbumMeta, AlbumType, ItemMeta, TrackMeta } from './types';
 import {
   artistPieces,
   bigramDice,
+  ensembleLeader,
   fold,
   parseAlbumTitle,
   parseTitle,
@@ -24,6 +25,11 @@ import {
 
 /** Hard limit on the reported durations, whatever their precision. */
 export const DURATION_TOLERANCE_MS = 3000;
+/** Identifier matches with the source platform's own ISRC allow this fraction of the source's duration
+ *  when that is more than DURATION_TOLERANCE_MS: the ISRC already names the recording, and copies of one
+ *  recording differ by seconds of silence or fade (Arrakis, USSM11700560: 367 s on Apple and Spotify,
+ *  363 s on Deezer). Edits that share an ISRC differ by far more. */
+export const ID_DURATION_TOLERANCE_RATIO = 0.02;
 /** Per side whose duration is whole seconds (durationPrecisionMs >= 1000): softens the score, never the limit. */
 export const DURATION_PRECISION_SLACK_MS = 500;
 /** Durations closer than this score as identical. */
@@ -172,11 +178,16 @@ function sameSpelling(a: string, b: string): boolean {
 
 /**
  * Same artist name (folded input): equal, equal ignoring spaces ("jay z"/"jayz"), nearly identical
- * spelling, or the same name in Cyrillic/Greek and Latin ("Кино"/"Kino"). No containment.
+ * spelling, the same name in Cyrillic/Greek and Latin ("Кино"/"Kino"), or a leader and their ensemble
+ * on one side only ("Bill Evans"/"Bill Evans Trio", not "Bill Evans Trio"/"Bill Evans Quintet"). No
+ * other containment.
  */
 export function sameArtistName(a: string, b: string): boolean {
   if (!a || !b) return false;
   if (sameSpelling(a, b)) return true;
+  const la = ensembleLeader(a);
+  const lb = ensembleLeader(b);
+  if ((la && !lb && sameSpelling(la, b)) || (lb && !la && sameSpelling(a, lb))) return true;
   const ta = transliterate(a);
   const tb = transliterate(b);
   if (ta === a && tb === b) return false;
@@ -543,14 +554,15 @@ export function scoreTrack(src: TrackMeta, cand: TrackMeta): ScoreResult {
 
 /**
  * Verify a track found by ISRC. Non-strict (ISRC from the source platform itself): reject only on
- * duration, version tags, or when both artist and title disagree (titles can be translated).
+ * duration (ID_DURATION_TOLERANCE_RATIO), version tags, or when both artist and title disagree (titles can be translated).
  * Strict (ISRC derived from a fuzzy match): full scoreTrack rules and the acceptance threshold.
  */
 export function verifyTrackById(src: TrackMeta, cand: TrackMeta, opts: VerifyOptions): ScoreResult {
   if (opts.strict) return withThreshold(scoreTrack(src, cand), ACCEPT_TRACK);
   const e = evaluateTrack(src, cand);
   const reasons: string[] = [];
-  if (e.duration.known && !e.duration.within) reasons.push(`duration ${formatSeconds(e.duration.diffMs ?? 0)}`);
+  const idToleranceMs = Math.max(DURATION_TOLERANCE_MS, ID_DURATION_TOLERANCE_RATIO * (src.durationMs ?? 0));
+  if (e.duration.known && Math.abs(e.duration.diffMs ?? 0) > idToleranceMs) reasons.push(`duration ${formatSeconds(e.duration.diffMs ?? 0)}`);
   if (e.versionReject) reasons.push(e.versionReject);
   if (!e.artist.match && e.title < ID_TITLE_MIN) reasons.push(`${artistReason(src, cand)}; title: ${formatScore(e.title)}`);
   return result(e.score, reasons, e.details);

@@ -24,8 +24,8 @@ The settings page opens on install: pick your service.
 
 - `content.js` runs at `document_start` on the music sites. If the page is a track or album
   (`config.js` → `sourceOf`) on another service, it calls `location.replace(<host>/to/<service>/<url>)`.
-- The server's `/to/:service/*` route resolves the link, sets the `pref` cookie, and redirects to the
-  chosen service when its match is direct, or to the share page (`?stay`) when it is only a search link.
+- The server's `/to/:service/*` route resolves the link and redirects to the
+  chosen service when its match is direct, or to the share page when it is only a search link.
 - Loop guard: pages opened from a Unison page (its service buttons) are left alone, judged by
   `document.referrer`, so "Open in Spotify" on a share page still works with the extension on.
 - A content script is used instead of `declarativeNetRequest` redirects because Safari's support for
