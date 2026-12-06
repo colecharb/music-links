@@ -145,15 +145,34 @@ export function createApp(deps: AppDeps = {}) {
     } catch (err) {
       return failurePage(c, ref, err);
     }
-    setCookie(c, PREF_COOKIE, service, {
-      path: '/',
-      maxAge: PREF_MAX_AGE_S,
-      sameSite: 'Lax',
-      secure: new URL(c.req.url).protocol === 'https:',
-      httpOnly: true,
-    });
+    setPref(c, service);
     c.header('cache-control', 'no-store');
     return c.redirect(entry.links[service].url, 302);
+  });
+
+  // Browser extension entry point: /to/<service>/<any streaming URL>. Opens the item on <service> when
+  // its match is direct, otherwise shows the share page. The extension only sends track and album
+  // links from services other than the visitor's own, so this never redirects back to the source.
+  app.get('/to/:service/*', async (c) => {
+    const service = c.req.param('service') as Service;
+    if (!SERVICES.includes(service)) return c.html(await notFound(), 404);
+    const url = new URL(c.req.url);
+    const rest = url.pathname.slice(`/to/${service}/`.length) + url.search;
+    const embedded = extractUrlFromPath(rest);
+    if (!embedded) return c.html(await notFound(), 404);
+    const parsed = await parseInput(await upstream(c), embedded);
+    if (!parsed.ok) return c.html(await renderHomePage({ error: parsed.error, value: embedded }), 400);
+    let entry: ResolvedEntry;
+    try {
+      entry = await getEntry(c, parsed.ref);
+    } catch (err) {
+      return failurePage(c, parsed.ref, err);
+    }
+    // Unison links opened later in this browser follow the same choice.
+    setPref(c, service);
+    c.header('cache-control', 'no-store');
+    const link = entry.links[service];
+    return c.redirect(isDirect(link) ? link.url : `${canonicalPath(parsed.ref)}?stay`, 302);
   });
 
   // Fresh resolution with full diagnostics, for scripts/smoke.ts. Disabled unless DEBUG_API=1.
@@ -213,6 +232,16 @@ export function createApp(deps: AppDeps = {}) {
   });
 
   return app;
+}
+
+function setPref(c: C, service: Service) {
+  setCookie(c, PREF_COOKIE, service, {
+    path: '/',
+    maxAge: PREF_MAX_AGE_S,
+    sameSite: 'Lax',
+    secure: new URL(c.req.url).protocol === 'https:',
+    httpOnly: true,
+  });
 }
 
 function notFound() {

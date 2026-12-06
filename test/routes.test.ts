@@ -199,6 +199,42 @@ describe('go route', () => {
   });
 });
 
+describe('extension route', () => {
+  it('redirects to the chosen service when its match is direct, and remembers the choice', async () => {
+    const res = await request(`/to/deezer/https://open.spotify.com/track/${SP_ID}?si=abc`);
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe(ENTRY.links.deezer.url);
+    expect(res.headers.get('set-cookie')).toMatch(/^pref=deezer;/);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('accepts intl paths and URL-encoded links', async () => {
+    for (const path of [
+      `/to/apple/https://open.spotify.com/intl-fr/track/${SP_ID}`,
+      `/to/apple/${encodeURIComponent(`https://open.spotify.com/track/${SP_ID}`)}`,
+    ]) {
+      const res = await request(path);
+      expect(res.headers.get('location')).toBe(ENTRY.links.apple.url);
+    }
+  });
+
+  it('shows the share page when the chosen service only has a search link', async () => {
+    const res = await request(`/to/amazon/https://open.spotify.com/track/${SP_ID}`);
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe(`/sp/t/${SP_ID}?stay`);
+  });
+
+  it('404s for unknown services and missing links', async () => {
+    expect((await request(`/to/napster/https://open.spotify.com/track/${SP_ID}`)).status).toBe(404);
+    expect((await request('/to/apple/')).status).toBe(404);
+  });
+
+  it('explains unsupported links', async () => {
+    const res = await request('/to/apple/https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M');
+    expect(res.status).toBe(400);
+  });
+});
+
 describe('debug api', () => {
   it('is disabled unless DEBUG_API=1', async () => {
     expect((await request(`/api/resolve/sp/t/${SP_ID}`)).status).toBe(404);
