@@ -15,10 +15,6 @@ export const MAX_DESCRIPTION_CHARS = 200;
 export const THEME_COLOR_LIGHT = '#ffffff';
 export const THEME_COLOR_DARK = '#121212';
 export const COPIED_LABEL_MS = 1500;
-/** The view must shrink by more than this for it to count as an on-screen keyboard. */
-export const KEYBOARD_MIN_PX = 120;
-/** Space kept above and below the home page content when centring it over the keyboard. */
-export const KEYBOARD_FIT_MARGIN_PX = 16;
 export const HOME_PLACEHOLDER = 'Paste a song or album link';
 export const SEP = ' · ';
 export const LISTEN_ON = `Listen on ${SERVICES.map((s) => SERVICE_NAMES[s]).join(', ')}`;
@@ -48,8 +44,7 @@ body{margin:0;min-height:100vh;min-height:100svh;display:flex;flex-direction:col
 .new:hover,.copy:hover{background:var(--field)}
 main{flex:1;width:100%;max-width:440px;margin:0 auto;padding:8px 16px 40px;text-align:center}
 .center{display:flex;flex-direction:column;justify-content:center;padding-bottom:12vh}
-.home.center{padding-bottom:8px;transition:transform .25s ease-out}
-@media(prefers-reduced-motion:reduce){.home.center{transition:none}}
+.home.center{padding-bottom:8px}
 @media(min-height:320px){.lock{overflow:hidden;overscroll-behavior:none}}
 h1{font-size:1.5rem;line-height:1.2;margin:0}
 .home h1 .wm{display:block;width:min(260px,70vw);height:auto;margin:0 auto 14px}
@@ -74,14 +69,22 @@ form{margin-top:28px}
 .go{flex:none;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:12px;background:var(--btn);color:var(--btnfg);cursor:pointer}
 .err{margin:10px 0 0;text-align:left;color:var(--errc)}
 .services{margin-top:16px;font-size:.8125rem;color:var(--mut)}
+@media(max-width:600px) and (pointer:coarse){.home.center{justify-content:flex-end;padding-bottom:max(24px,env(safe-area-inset-bottom))}
+.brand{flex:1;display:flex;flex-direction:column;padding-bottom:28px}
+.brand::before,.brand::after{content:"";flex:1 1 0}
+.brand::after{transition:flex-grow .25s ease-out}
+.home:focus-within .brand::after{flex-grow:0}
+.home form{margin-top:0}}
+@media(prefers-reduced-motion:reduce){.brand::after{transition:none}}
 a:focus-visible,button:focus-visible{outline:3px solid #4c8bf5;outline-offset:2px}`;
 
 // The copy button is hidden until this runs, so without JS there is no dead control.
 const COPY_SCRIPT = `(function(){var b=document.getElementById('copy');if(!b)return;var t=b.textContent,u=b.getAttribute('data-url');b.hidden=false;b.onclick=function(){function done(){b.textContent='Copied';setTimeout(function(){b.textContent=t},${COPIED_LABEL_MS})}function ask(){prompt('Copy this link:',u)}if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(u).then(done,ask);else ask()}})()`;
 
 // Back/forward restores the typed link (bfcache or form restoration); show the page as served instead:
-// empty, or the rejected value after an error.
-const HOME_SCRIPT = `(function(){var i=document.querySelector('input[name=u]');if(!i)return;addEventListener('pageshow',function(e){var n=performance.getEntriesByType&&performance.getEntriesByType('navigation')[0];if(e.persisted||(n&&n.type==='back_forward'))i.value=i.defaultValue})})()`;
+// empty, or the rejected value after an error. Focus the input on load only with a mouse or trackpad: on a
+// touch screen focus drops the wordmark to the input and opens the keyboard, which should wait for a tap.
+const HOME_SCRIPT = `(function(){var i=document.querySelector('input[name=u]');if(!i)return;if(matchMedia('(pointer:fine)').matches)i.focus();addEventListener('pageshow',function(e){var n=performance.getEntriesByType&&performance.getEntriesByType('navigation')[0];if(e.persisted||(n&&n.type==='back_forward'))i.value=i.defaultValue})})()`;
 
 /** The wordmark, inline so it takes the text colour (light and dark mode) and costs no extra request. */
 const WORDMARK = raw(
@@ -90,15 +93,6 @@ const WORDMARK = raw(
     WORDMARK_STRINGS.map((d) => `<path d="${d}"/>`).join('') +
     `</g><path d="${WORDMARK_LETTERS}" fill="currentColor" fill-opacity="${WORDMARK_OPACITY}"/></svg>`,
 );
-
-// With the keyboard up, the phone pans the page to put the input mid-screen, which leaves the wordmark at
-// the top edge. Shift the whole block instead so it is centred in the visible area above the keyboard. Only
-// while the input has focus, the keyboard (not zoom) has shrunk the view, and everything fits; otherwise
-// the browser's own scrolling stands. The keyboard shows as the visible height falling below the layout
-// viewport's (clientHeight); not innerHeight, which iOS Safari shrinks along with the visible area.
-// Positions come from layout (offsetTop), which ignores the shift and its animation, so repeated events
-// land on the same answer.
-const KEYBOARD_SCRIPT = `(function(){var v=window.visualViewport,m=document.querySelector('main'),i=document.querySelector('input[name=u]'),h=document.querySelector('h1'),f=document.querySelector('.services');if(!v||!m||!i||!h||!f)return;function top(e){for(var t=0;e;e=e.offsetParent)t+=e.offsetTop;return t}var y=0;function fit(){var t=0;if(document.activeElement===i&&Math.abs(v.scale-1)<.01&&document.documentElement.clientHeight-v.height>${KEYBOARD_MIN_PX}){var a=top(h),s=top(f)+f.offsetHeight-a;if(s+${KEYBOARD_FIT_MARGIN_PX * 2}<=v.height)t=Math.round(v.pageTop+(v.height-s)/2-a)}if(t!==y){y=t;m.style.transform=t?'translateY('+t+'px)':''}}v.addEventListener('resize',fit);v.addEventListener('scroll',fit);i.addEventListener('focus',fit);i.addEventListener('blur',fit)})()`;
 
 const ARROW = raw('<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>');
 
@@ -184,14 +178,18 @@ export async function renderHomePage(o: { error?: string; value?: string } = {})
   const head = html`<meta name="description" content="Paste a song or album link and get one link that opens on every music service.">
 <meta property="og:title" content="${SITE_NAME}">
 <meta property="og:description" content="One link for every music service.">`;
-  const body = html`<h1>${WORDMARK}</h1>
-<p class="mut">One link that opens on every music service.</p>
+  // On phones the input sits at the bottom: in thumb reach, and where the browser lifts it to sit just above
+  // the keyboard in one smooth motion (a page can't be lifted past its bottom edge). The wordmark is centred
+  // in the space above; while the input has focus it drops to just above it, so it stays in view once the
+  // page is lifted. Pure CSS, so the drop starts with the tap, alongside the keyboard. Desktop is centred.
+  const body = html`<div class="brand"><h1>${WORDMARK}</h1>
+<p class="mut">One link that opens on every music service.</p></div>
 <form method="get" action="/">
-<div class="field"><input name="u" type="text" inputmode="url" placeholder="${HOME_PLACEHOLDER}" aria-label="Song or album link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" autofocus required${o.value ? html` value="${o.value}"` : ''}${o.error ? raw(' aria-invalid="true" aria-describedby="err"') : ''}><button type="submit" class="go" aria-label="Get links">${ARROW}</button></div>
+<div class="field"><input name="u" type="text" inputmode="url" placeholder="${HOME_PLACEHOLDER}" aria-label="Song or album link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" required${o.value ? html` value="${o.value}"` : ''}${o.error ? raw(' aria-invalid="true" aria-describedby="err"') : ''}><button type="submit" class="go" aria-label="Get links">${ARROW}</button></div>
 ${o.error ? html`<p id="err" class="err" role="alert">${o.error}</p>
 ` : ''}</form>
 <p class="services">Spotify · Apple Music · Deezer · YouTube</p>
-<script>${raw(HOME_SCRIPT)};${raw(KEYBOARD_SCRIPT)}</script>`;
+<script>${raw(HOME_SCRIPT)}</script>`;
   // The home page always fits the screen: no scrolling or bounce (short landscape screens excepted).
   return layout({ title: SITE_NAME, head, body, mainClass: 'home center', lock: true });
 }

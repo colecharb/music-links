@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  KEYBOARD_MIN_PX,
   LISTEN_ON,
   MAX_DESCRIPTION_CHARS,
   renderErrorPage,
@@ -316,7 +315,7 @@ describe('home page', () => {
       inputmode: 'url',
       placeholder: 'Paste a song or album link',
     });
-    expect(inputs[0]?.attrs).toHaveProperty('autofocus');
+    expect(inputs[0]?.attrs).not.toHaveProperty('autofocus'); // focused by script, and only with a mouse or trackpad
     expect(inputs[0]?.attrs).toHaveProperty('required');
     expect(inputs[0]?.attrs).not.toHaveProperty('value');
     const submit = await select(page, 'button[type="submit"]');
@@ -366,18 +365,16 @@ describe('home page input after Back', () => {
     expect(js).toContain('e.persisted');
     expect(js).toContain("n.type==='back_forward'");
     expect(js).toContain('i.value=i.defaultValue');
+    expect(js).toContain("if(matchMedia('(pointer:fine)').matches)i.focus()");
     expect(() => new Function(js)).not.toThrow();
   });
 
-  it('centres the content above the on-screen keyboard while the input has focus', async () => {
-    const js = (await select(await renderHomePage(), 'script'))[0]?.text ?? '';
-    expect(js).toContain('window.visualViewport');
-    expect(js).toContain("v.addEventListener('resize',fit)");
-    expect(js).toContain('document.activeElement===i');
-    expect(js).toContain(`document.documentElement.clientHeight-v.height>${KEYBOARD_MIN_PX}`);
-    expect(js).toContain("m.style.transform=t?'translateY('+t+'px)':''");
-    expect(await select(await share(TRACK), 'script')).toHaveLength(1); // the share page has only its copy script
-    expect(await share(TRACK)).not.toContain('visualViewport');
+  it('groups the wordmark and tagline, so phones can centre them above a bottom input, with no script', async () => {
+    const page = await renderHomePage();
+    expect(await select(page, 'div.brand h1 svg.wm')).toHaveLength(1);
+    expect((await select(page, 'div.brand p.mut'))[0]?.text).toBe('One link that opens on every music service.');
+    expect(page).toContain('.home:focus-within .brand::after{flex-grow:0}');
+    expect(page).not.toContain('visualViewport');
   });
 });
 
