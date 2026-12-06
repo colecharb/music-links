@@ -1,13 +1,12 @@
 // Server-rendered pages. Each page is one small self-contained response: inline CSS, and on the
 // share page one tiny inline script. Every interpolation goes through hono/html, which escapes it.
 import { html, raw } from 'hono/html';
-import { isDirect, SERVICE_NAMES, SERVICES } from './types';
+import { CODE_BY_KIND, isDirect, SERVICE_NAMES, SERVICES } from './types';
 import type { ResolvedEntry, Service, SourceRef } from './types';
-import { WORDMARK_HEIGHT, WORDMARK_LETTERS, WORDMARK_OPACITY, WORDMARK_STRINGS, WORDMARK_STROKE, WORDMARK_VIEWBOX, WORDMARK_WIDTH } from './wordmark';
 
 type Html = ReturnType<typeof html>;
 
-export const SITE_NAME = 'Unison';
+export const SITE_NAME = 'music-links';
 /** Rendered art size; the img carries it as width/height so the layout never shifts. */
 export const ART_SIZE_PX = 300;
 /** Link previews cut long descriptions anyway; keep ours whole. */
@@ -21,6 +20,7 @@ export const LISTEN_ON = `Listen on ${SERVICES.map((s) => SERVICE_NAMES[s]).join
 
 export interface SharePageOptions {
   entry: ResolvedEntry;
+  ref: SourceRef;
   canonicalUrl: string;
   /** absolute origin, e.g. https://example.com */
   origin: string;
@@ -33,25 +33,16 @@ export interface ServiceButton {
   direct: boolean;
 }
 
-const CSS = `:root{--bg:${THEME_COLOR_LIGHT};--fg:#111;--mut:#6b6f76;--line:#e3e5e8;--field:#f3f4f6;--btn:#111;--btnfg:#fff;--errc:#c5221f}
-@media(prefers-color-scheme:dark){:root{--bg:${THEME_COLOR_DARK};--fg:#f1f1f1;--mut:#9aa0a6;--line:#2f3236;--field:#1e2022;--btn:#f1f1f1;--btnfg:#111;--errc:#f28b82}}
+const CSS = `:root{--bg:${THEME_COLOR_LIGHT};--fg:#111;--mut:#5f6368;--line:#d0d3d7;--btn:#111;--btnfg:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:${THEME_COLOR_DARK};--fg:#f1f1f1;--mut:#a0a4a8;--line:#3a3d40;--btn:#f1f1f1;--btnfg:#111}}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%}
-.top{width:100%;max-width:640px;margin:0 auto;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
-.logo{display:block;flex:none;border-radius:6px}
-.logo .wm{display:block;width:auto;height:34px}
-.new{padding:8px 14px;border:1px solid var(--line);border-radius:999px;font-size:.875rem;font-weight:600;text-decoration:none;white-space:nowrap}
-.new:hover,.copy:hover{background:var(--field)}
-main{flex:1;width:100%;max-width:440px;margin:0 auto;padding:8px 16px 40px;text-align:center}
-.center{display:flex;flex-direction:column;justify-content:center;padding-bottom:12vh}
-.home.center{padding-bottom:8px}
-@media(min-height:320px){.lock{overflow:hidden;overscroll-behavior:none}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:440px;margin:0 auto;padding:24px 16px 32px;text-align:center}
 h1{font-size:1.5rem;line-height:1.2;margin:0}
-.home h1 .wm{display:block;width:min(260px,70vw);height:auto;margin:0 auto 14px}
 h1,p,.btn{overflow-wrap:anywhere}
 p{margin:6px 0 0}
 a{color:inherit}
-.art{display:block;width:100%;max-width:${ART_SIZE_PX}px;height:auto;aspect-ratio:1;margin:8px auto 20px;border-radius:10px;background:var(--line);object-fit:cover}
+.art{display:block;width:100%;max-width:${ART_SIZE_PX}px;height:auto;aspect-ratio:1;margin:0 auto 20px;border-radius:8px;background:var(--line);object-fit:cover}
 .artist{font-size:1.1rem}
 .mut,.album{color:var(--mut)}.album{font-size:.875rem}
 ul{list-style:none;margin:24px 0 0;padding:0;display:grid;gap:10px}
@@ -60,50 +51,26 @@ ul{list-style:none;margin:24px 0 0;padding:0;display:grid;gap:10px}
 .tools{margin-top:24px;font-size:.875rem}
 .copy{padding:8px 16px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--fg);font:inherit;cursor:pointer}
 .small{margin-top:16px;font-size:.875rem;color:var(--mut)}
-form{margin-top:28px}
-.field{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 18px;background:var(--field);border:2px solid transparent;border-radius:16px}
-.field:focus-within{border-color:var(--fg)}
-.field:has([aria-invalid]){border-color:var(--errc)}
-.field input{flex:1;min-width:0;padding:10px 0;border:0;background:none;color:var(--fg);font:inherit;text-align:left;outline:none}
-.field input::placeholder{color:var(--mut)}
-.go{flex:none;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:12px;background:var(--btn);color:var(--btnfg);cursor:pointer}
-.err{margin:10px 0 0;text-align:left;color:var(--errc)}
-.services{margin-top:16px;font-size:.8125rem;color:var(--mut)}
-@media(max-width:600px) and (pointer:coarse){.home.center{justify-content:flex-end;padding-bottom:max(24px,env(safe-area-inset-bottom))}
-.brand{flex:1;display:flex;flex-direction:column;padding-bottom:28px}
-.brand::before,.brand::after{content:"";flex:1 1 0}
-.brand::after{transition:flex-grow .25s ease-out}
-.home:focus-within .brand::after{flex-grow:0}
-.home form{margin-top:0}}
-@media(prefers-reduced-motion:reduce){.brand::after{transition:none}}
-a:focus-visible,button:focus-visible{outline:3px solid #4c8bf5;outline-offset:2px}`;
+footer{margin-top:32px;font-size:.75rem;color:var(--mut)}
+form{margin-top:24px;display:grid;gap:12px}
+input{width:100%;padding:14px 16px;border:2px solid var(--line);border-radius:12px;background:none;color:var(--fg);font:inherit;text-align:left}
+.err{margin:0;color:#c5221f}@media(prefers-color-scheme:dark){.err{color:#f28b82}}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #4c8bf5;outline-offset:2px}`;
 
 // The copy button is hidden until this runs, so without JS there is no dead control.
 const COPY_SCRIPT = `(function(){var b=document.getElementById('copy');if(!b)return;var t=b.textContent,u=b.getAttribute('data-url');b.hidden=false;b.onclick=function(){function done(){b.textContent='Copied';setTimeout(function(){b.textContent=t},${COPIED_LABEL_MS})}function ask(){prompt('Copy this link:',u)}if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(u).then(done,ask);else ask()}})()`;
 
-// Back/forward restores the typed link (bfcache or form restoration); show the page as served instead:
-// empty, or the rejected value after an error. Focus the input on load only with a mouse or trackpad: on a
-// touch screen focus drops the wordmark to the input and opens the keyboard, which should wait for a tap.
-const HOME_SCRIPT = `(function(){var i=document.querySelector('input[name=u]');if(!i)return;if(matchMedia('(pointer:fine)').matches)i.focus();addEventListener('pageshow',function(e){var n=performance.getEntriesByType&&performance.getEntriesByType('navigation')[0];if(e.persisted||(n&&n.type==='back_forward'))i.value=i.defaultValue})})()`;
+/** The share page's button target: the go route records the visitor's choice, then redirects. */
+export function goPath(service: Service, ref: SourceRef): string {
+  return `/go/${service}/${ref.platform}/${CODE_BY_KIND[ref.kind]}/${encodeURIComponent(ref.id)}`;
+}
 
-/** The wordmark, inline so it takes the text colour (light and dark mode) and costs no extra request. */
-const WORDMARK = raw(
-  `<svg class="wm" viewBox="${WORDMARK_VIEWBOX}" width="${WORDMARK_WIDTH}" height="${WORDMARK_HEIGHT}" role="img" aria-label="${SITE_NAME}">` +
-    `<g fill="none" stroke="currentColor" stroke-width="${WORDMARK_STROKE}" stroke-opacity="${WORDMARK_OPACITY}" stroke-linecap="round" stroke-linejoin="round">` +
-    WORDMARK_STRINGS.map((d) => `<path d="${d}"/>`).join('') +
-    `</g><path d="${WORDMARK_LETTERS}" fill="currentColor" fill-opacity="${WORDMARK_OPACITY}"/></svg>`,
-);
-
-const ARROW = raw('<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>');
-
-/** Direct links first (in SERVICES order), then search fallbacks (in SERVICES order). Each button links
- *  straight to the service: iOS opens the app for a tapped link, not for a redirect. */
-export function serviceButtons(entry: ResolvedEntry): ServiceButton[] {
+/** Direct links first (in SERVICES order), then search fallbacks (in SERVICES order). */
+export function serviceButtons(entry: ResolvedEntry, ref: SourceRef): ServiceButton[] {
   const all = SERVICES.map((service) => {
-    const link = entry.links[service];
-    const direct = isDirect(link);
+    const direct = isDirect(entry.links[service]);
     const name = SERVICE_NAMES[service];
-    return { service, href: link.url, label: direct ? name : `Search on ${name}`, direct };
+    return { service, href: goPath(service, ref), label: direct ? name : `Search on ${name}`, direct };
   });
   return [...all.filter((b) => b.direct), ...all.filter((b) => !b.direct)];
 }
@@ -133,7 +100,7 @@ export function describeEntry(entry: ResolvedEntry): string {
 }
 
 export async function renderSharePage(o: SharePageOptions): Promise<string> {
-  const { entry, canonicalUrl, origin } = o;
+  const { entry, ref, canonicalUrl, origin } = o;
   const title = displayTitle(entry);
   const description = describeEntry(entry);
   const art = safeHttpUrl(entry.art);
@@ -163,35 +130,30 @@ ${art ? html`<meta name="twitter:image" content="${art}">
 <p class="artist" dir="auto">${entry.artist}</p>
 ${album ? html`<p class="album" dir="auto">${album}</p>` : ''}
 <ul>
-${serviceButtons(entry).map(
+${serviceButtons(entry, ref).map(
   (b) => html`<li><a class="${b.direct ? 'btn' : 'btn alt'}" href="${b.href}" rel="nofollow">${b.label}</a></li>
 `,
 )}</ul>
 <p class="tools"><button type="button" id="copy" class="copy" data-url="${canonicalUrl}" hidden>Copy link</button></p>
+<p class="small"><a href="${withStay(canonicalUrl)}">Choose a different service</a></p>
+<footer><a href="${origin}/">${SITE_NAME}</a></footer>
 <script>${raw(COPY_SCRIPT)}</script>`;
 
-  const top = html`<a class="logo" href="${origin}/">${WORDMARK}</a><a class="new" href="${origin}/">+ New link</a>`;
-  return layout({ title, head, body, top });
+  return layout({ title, head, body });
 }
 
 export async function renderHomePage(o: { error?: string; value?: string } = {}): Promise<string> {
   const head = html`<meta name="description" content="Paste a song or album link and get one link that opens on every music service.">
 <meta property="og:title" content="${SITE_NAME}">
 <meta property="og:description" content="One link for every music service.">`;
-  // On phones the input sits at the bottom: in thumb reach, and where the browser lifts it to sit just above
-  // the keyboard in one smooth motion (a page can't be lifted past its bottom edge). The wordmark is centred
-  // in the space above; while the input has focus it drops to just above it, so it stays in view once the
-  // page is lifted. Pure CSS, so the drop starts with the tap, alongside the keyboard. Desktop is centred.
-  const body = html`<div class="brand"><h1>${WORDMARK}</h1>
-<p class="mut">One link that opens on every music service.</p></div>
+  const body = html`<h1>${SITE_NAME}</h1>
+<p class="mut">One link for every music service. Works with Spotify, Apple Music, Deezer and YouTube links.</p>
 <form method="get" action="/">
-<div class="field"><input name="u" type="text" inputmode="url" placeholder="${HOME_PLACEHOLDER}" aria-label="Song or album link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" required${o.value ? html` value="${o.value}"` : ''}${o.error ? raw(' aria-invalid="true" aria-describedby="err"') : ''}><button type="submit" class="go" aria-label="Get links">${ARROW}</button></div>
+<input name="u" type="text" inputmode="url" placeholder="${HOME_PLACEHOLDER}" aria-label="Song or album link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" autofocus required${o.value ? html` value="${o.value}"` : ''}${o.error ? raw(' aria-invalid="true" aria-describedby="err"') : ''}>
 ${o.error ? html`<p id="err" class="err" role="alert">${o.error}</p>
-` : ''}</form>
-<p class="services">Spotify · Apple Music · Deezer · YouTube</p>
-<script>${raw(HOME_SCRIPT)}</script>`;
-  // The home page always fits the screen: no scrolling or bounce (short landscape screens excepted).
-  return layout({ title: SITE_NAME, head, body, mainClass: 'home center', lock: true });
+` : ''}<button type="submit" class="btn">Get links</button>
+</form>`;
+  return layout({ title: SITE_NAME, head, body });
 }
 
 export async function renderErrorPage(o: { status: number; title: string; message: string }): Promise<string> {
@@ -202,20 +164,12 @@ export async function renderErrorPage(o: { status: number; title: string; messag
 <h1>${o.title}</h1>
 <p>${o.message}</p>
 <ul>${retry ? html`<li>${retry}</li>` : ''}<li><a class="btn alt" href="/">Paste another link</a></li></ul>`;
-  return layout({ title: `${o.title} · ${SITE_NAME}`, head, body, mainClass: 'center' });
+  return layout({ title: `${o.title} · ${SITE_NAME}`, head, body });
 }
 
-async function layout(o: {
-  title: string;
-  head: Html;
-  body: Html;
-  top?: Html;
-  mainClass?: string;
-  /** No page scrolling (for pages whose content always fits). */
-  lock?: boolean;
-}): Promise<string> {
+async function layout(o: { title: string; head: Html; body: Html }): Promise<string> {
   const page = html`<!doctype html>
-<html lang="en"${o.lock ? raw(' class="lock"') : ''}>
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -227,13 +181,16 @@ ${o.head}
 <style>${raw(CSS)}</style>
 </head>
 <body>
-${o.top ? html`<header class="top">${o.top}</header>
-` : ''}<main${o.mainClass ? html` class="${o.mainClass}"` : ''}>
+<main>
 ${o.body}
 </main>
 </body>
 </html>`;
   return String(await page);
+}
+
+function withStay(url: string): string {
+  return url + (url.includes('?') ? '&stay' : '?stay');
 }
 
 function validYear(y: number | undefined): string | undefined {

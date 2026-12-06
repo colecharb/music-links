@@ -256,46 +256,6 @@ describe('review: real catalog data', () => {
     expect(verifyTrackById(live, sameIsrc, { strict: true }).reject).toMatch(/^version: live on /);
   });
 
-  // Agustin Pereyra Lucena, "La Rana": Spotify credits the leader, Apple the quartet (same ms duration).
-  it('La Rana: a leader matches their ensemble credited on the other side', () => {
-    const spotify = track({ title: 'La Rana', artists: ['Agustin Pereyra Lucena'], artist: 'Agustin Pereyra Lucena', durationMs: 299_830 });
-    const apple = track({ id: 'am', title: 'La Rana', artists: ['Agustin Pereyra Lucena Quartet'], artist: 'Agustin Pereyra Lucena Quartet', durationMs: 299_830 });
-    expect(scoreTrack(spotify, apple).reject).toBeUndefined();
-    expect(scoreTrack(spotify, apple).score).toBeGreaterThanOrEqual(ACCEPT_TRACK);
-    expect(scoreTrack(apple, spotify).reject).toBeUndefined();
-  });
-
-  it.each([
-    ['Bill Evans', 'Bill Evans Trio', true],
-    ['Count Basie', 'Count Basie Big Band', true],
-    ['Steve Miller', 'Steve Miller Band', true],
-    ['Bill Evans Trio', 'Bill Evans Quintet', false], // two ensembles of one leader
-    ['Kronos', 'Kronos Quartet', false], // one-word name: could be another act
-    ['Bill Evans', 'Bill Evans Trio Live', false],
-  ])('ensemble credits: %s vs %s -> %s', (a, b, same) => {
-    expect(artistMatch({ artists: [a], artist: a }, { artists: [b], artist: b }).match).toBe(same);
-  });
-
-  // David Matthews, "Arrakis" (USSM11700560): 367 s on Apple and Spotify, 363 s on Deezer.
-  it('Arrakis: a source-ISRC hit may differ by up to 2% of the duration', () => {
-    const dm = { artists: ['David Matthews'], artist: 'David Matthews', album: 'Dune', isrc: 'USSM11700560' };
-    const apple = track({ ...dm, title: 'Arrakis', durationMs: 367_187 });
-    const deezer = track({ ...dm, id: 'dz', title: 'Arrakis', durationMs: 363_000, durationPrecisionMs: 1000 });
-    expect(verifyTrackById(apple, deezer, { strict: false }).reject).toBeUndefined();
-    // Strict (ISRC derived from a fuzzy match) and search matches keep the 3 s limit.
-    expect(verifyTrackById(apple, deezer, { strict: true }).reject).toMatch(/duration -4\.2s/);
-    expect(scoreTrack(apple, deezer).reject).toMatch(/duration -4\.2s/);
-    // Past 2% (7.3 s here) is still a different cut.
-    const longer = track({ ...deezer, durationMs: 375_000 });
-    expect(verifyTrackById(apple, longer, { strict: false }).reject).toMatch(/^duration \+7\.8s/);
-  });
-
-  it('a source-ISRC hit on a short track keeps the 3 s floor', () => {
-    const src = track({ title: 'Song', durationMs: 120_000, isrc: 'XX0000000001' });
-    expect(verifyTrackById(src, track({ ...src, id: 'b', durationMs: 123_000 }), { strict: false }).reject).toBeUndefined();
-    expect(verifyTrackById(src, track({ ...src, id: 'c', durationMs: 123_500 }), { strict: false }).reject).toMatch(/^duration \+3\.5s/);
-  });
-
   // Portugal. The Man, "Live in the Moment": Apple (ms) and Deezer (whole seconds).
   const ptm = { artists: ['Portugal. The Man'], artist: 'Portugal. The Man' };
 

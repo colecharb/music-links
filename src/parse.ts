@@ -559,7 +559,7 @@ export async function parseInput(
   ctx: UpstreamCtx,
   input: string,
 ): Promise<{ ok: true; ref: SourceRef } | { ok: false; error: string }> {
-  const first = retryDecoded(input, parseDetailed(input));
+  const first = parseDetailed(input);
   if (first.type === 'ref') return { ok: true, ref: first.ref };
   if (first.type === 'error') return { ok: false, error: first.error };
 
@@ -571,25 +571,6 @@ export async function parseInput(
     return { ok: false, error: resolved.error };
   }
   return { ok: false, error: PARSE_ERRORS.shortLink };
-}
-
-/**
- * A link that fails to parse but holds percent-escapes is parsed once more decoded. iOS Shortcuts'
- * "URL Encode" escapes ?, = and & but not : and /, so a link passed through it arrives as
- * "https://open.spotify.com/album/<id>%3Fsi%3D…", which decodeIfEncoded (keyed on %3A/%2F) leaves
- * alone. Only inputs that fail as they are change, so no working link is read differently.
- */
-function retryDecoded(input: string, first: Parsed): Parsed {
-  if (first.type !== 'error' || !input.includes('%')) return first;
-  let decoded: string;
-  try {
-    decoded = decodeURIComponent(input);
-  } catch {
-    return first;
-  }
-  if (decoded === input) return first;
-  const second = parseDetailed(decoded);
-  return second.type === 'error' ? first : second;
 }
 
 /** "/sp/t/<id>" */

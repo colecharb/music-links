@@ -21,7 +21,7 @@ Each entry: the decision, why, and the alternative considered.
 
 ## Network
 
-6. **Honest User-Agent** (`unison/0.1 (+repo url)`) on every upstream request. No spoofing of browser
+6. **Honest User-Agent** (`music-links/0.1 (+repo url)`) on every upstream request. No spoofing of browser
    or crawler user agents. Spotify serves full meta tags to it.
 7. **`npm run dev:proxied` / smoke script use wrangler's `unstable_startWorker` with an `outboundService`**
    that forwards the worker's upstream requests through Node's `fetch` (`NODE_USE_ENV_PROXY=1`). workerd
@@ -124,11 +124,7 @@ Each entry: the decision, why, and the alternative considered.
     gets a search link. A year alone matches only a year alone. Featured artists stand in for a missing
     remixer name ("Despacito (feat. Justin Bieber) [Remix]").
 26b. **±3 s is a hard limit on the reported durations.** Whole-second precision (Deezer, Spotify meta tags)
-    only softens the score curve, never the limit. *Exception (2026-12-03):* a hit found by the source
-    platform's own ISRC may differ by up to 2% of the duration when that is more than 3 s, because the ISRC
-    already names the recording and copies differ by trailing silence or fades (Arrakis: 367 s on Apple
-    and Spotify, 363 s on Deezer, same ISRC). Edits sharing an ISRC differ by far more. Strict (derived)
-    ISRC lookups and search matches keep 3 s.
+    only softens the score curve, never the limit.
 27. **Featured artists** count as credits (Apple puts them in titles, Spotify in artist lists). A featured
     artist that the other side doesn't credit anywhere costs 0.15: usually a different version.
 28. **Numbers and distinct parts cap title similarity** ("Pt. 1"/"Pt. 2", "Greatest Hits II"/"III",
@@ -164,19 +160,19 @@ Each entry: the decision, why, and the alternative considered.
     else 6 hours. Upstream failures are not cached at all (502 page, retry on reload); a missing source
     item is a 404.
 34. **In-isolate memory cache (5 min, 500 entries) and in-flight dedupe** in front of KV. KV writes land in
-    the background and aren't instantly visible, so a reload right after a first view would otherwise
-    resolve everything again.
-35. **No preferred-service redirect; buttons link straight to each service.** An earlier version
-    remembered the last button tapped (a `pref` cookie set by `/go/…`) and redirected later share pages
-    to that service. On iPhone the redirect opened the service's website instead of its app: iOS opens
-    an app for a tapped link, not for a server redirect. Now every visitor sees the page, and each button
-    is a plain link to the service, which is what opens the app. `/go/:service/…` remains as a plain
-    redirect (no cookie) for pages rendered before the change; old `pref` cookies and `?stay` are ignored.
+    the background and aren't instantly visible, so the button click right after a first view would
+    otherwise resolve everything again. *Alternative:* embed target URLs in the page, which would bypass
+    the go route that sets the preference cookie.
+35. **`pref` cookie is also HttpOnly** (nothing on the page needs to read it).
 36. **`/api/resolve/:p/:k/:id`** returns the full resolution with diagnostics for the smoke script. It
     is disabled unless `DEBUG_API=1`, because it bypasses the cache.
 37. **Art:** the source's art, except YouTube sources, which use square cover art from a match when one
     exists instead of a letterboxed 480×360 video thumbnail.
 
+34a. **The link's creator always sees the share page.** `/?u=` redirects to `/:p/:k/:id?stay`, so a saved
+    preferred service doesn't bounce the creator away from the copy button. The canonical, copied and
+    previewed URLs carry no `?stay`. The prefix trick keeps its plain 301, since prefixed URLs are also
+    shared with recipients.
 34b. **Private or non-embeddable YouTube videos** (oEmbed 401/403) are a 404 page, not "try again".
 
 ## Page
@@ -212,23 +208,3 @@ Each entry: the decision, why, and the alternative considered.
     existing mappings in the same D1 batch, which closes the learn/wait race. A patched entry's TTL
     restarts. *Alternative:* shorter TTLs for entries with a Spotify search link; simpler, but costs
     re-resolutions and still leaves gaps.
-
-## Deployment
-
-46. **Rate limit on new resolutions only:** 30 per minute per visitor IP (Workers rate-limit binding
-    `RESOLVE_LIMITER`), checked just before a resolve starts. Cached pages, button clicks on cached links
-    and joins of an in-flight resolve are never counted, so normal sharing never hits it; a burst of new
-    links from one IP gets a 429 page with `Retry-After: 60`. The limiter fails open (an outage of it must
-    not take the site down), and requests without `cf-connecting-ip` (local tools only) skip it. Counts are
-    per Cloudflare location and approximate, which is fine for protecting upstream quotas. *Alternative:*
-    a WAF rate-limiting rule, which needs a custom domain (zone) and can't tell cache hits from misses.
-47. **MusicKit refusals are retried once before falling back to iTunes**, tokens are backdated 60 s, and
-    the fallback cooldown is 60 s (was 5 min). Live, a new key got intermittent HTTP 401s (empty body)
-    while neighbouring requests with the same token succeeded, and iTunes is throttled from Cloudflare's
-    shared IPs, so giving up on MusicKit for long costs more than a wasted call. The status, endpoint path
-    (no query) and a body snippet of each refusal are logged to tell Apple's own errors from a block.
-48. **A leader matches their ensemble on the other side** ("Agustin Pereyra Lucena" / "Agustin Pereyra
-    Lucena Quartet", "Bill Evans" / "Bill Evans Trio"): services credit jazz and classical records both
-    ways. Only one side may carry the suffix (a trio and a quintet of one leader stay different), and the
-    leader must keep two words, so one-word group names ("Kronos Quartet") never shrink to another act.
-    Title and duration still have to agree.

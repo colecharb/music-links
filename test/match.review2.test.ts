@@ -361,12 +361,10 @@ describe('finding 6: ±3 s is a hard limit on the reported durations', () => {
     expect(scoreTrack(track({ title: 'Song', durationMs: 200_500 }), deezer).reject).toBe('duration +3.5s');
   });
 
-  // Superseded for source-ISRC hits (DECISIONS 26b): they allow 2% of the duration, 4 s on 200 s.
-  it('a source-ISRC hit is held to the larger of 3 s and 2% of the duration', () => {
-    const src = track({ title: 'Song', durationMs: 200_000, ...deezerSeconds });
-    expect(verifyTrackById(src, track({ title: 'Song', durationMs: 203_600 }), { strict: false }).reject).toBeUndefined();
-    expect(verifyTrackById(src, track({ title: 'Song', durationMs: 204_100 }), { strict: false }).reject).toBe('duration +4.1s');
-    expect(verifyTrackById(src, track({ title: 'Song', durationMs: 203_600 }), { strict: true }).reject).toBe('duration +3.6s');
+  it('an ISRC hit is held to the same limit', () => {
+    expect(verifyTrackById(track({ title: 'Song', durationMs: 200_000, ...deezerSeconds }), track({ title: 'Song', durationMs: 203_600 }), { strict: false }).reject).toBe(
+      'duration +3.6s',
+    );
   });
 });
 

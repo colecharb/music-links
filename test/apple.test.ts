@@ -9,7 +9,6 @@ import {
   appleUrl,
   getAppleAuth,
   getAppleItem,
-  ISSUED_AT_SKEW_S,
   REJECTED_TOKEN_COOLDOWN_S,
   searchApple,
   SECRETS_WARNING,
@@ -308,8 +307,7 @@ describe('getAppleAuth', () => {
     const token = auth?.token ?? '';
     expect(decodeProtectedHeader(token)).toEqual({ alg: 'ES256', kid: KEY_ID });
     const { payload } = await jwtVerify(token, key.publicKey, { issuer: TEAM_ID, currentDate: new Date(NOW * 1000) });
-    expect(payload).toEqual({ iss: TEAM_ID, iat: NOW - ISSUED_AT_SKEW_S, exp: NOW + TOKEN_TTL_S });
-    expect(ISSUED_AT_SKEW_S).toBe(60);
+    expect(payload).toEqual({ iss: TEAM_ID, iat: NOW, exp: NOW + TOKEN_TTL_S });
     expect(TOKEN_TTL_S).toBe(12 * 3600);
   });
 
@@ -328,7 +326,7 @@ describe('getAppleAuth', () => {
 
     const renewed = await getAppleAuth(env, refreshAt);
     expect(renewed?.token).not.toBe(first?.token);
-    expect(decodeJwt(renewed?.token ?? '')).toMatchObject({ iat: refreshAt - ISSUED_AT_SKEW_S, exp: refreshAt + TOKEN_TTL_S });
+    expect(decodeJwt(renewed?.token ?? '')).toMatchObject({ iat: refreshAt, exp: refreshAt + TOKEN_TTL_S });
     expect((await getAppleAuth(env, refreshAt + 5))?.token).toBe(renewed?.token);
   });
 
@@ -825,32 +823,12 @@ describe('MusicKit mode: items Apple Music cannot play', () => {
 });
 
 describe('MusicKit token rejection', () => {
-  it.each([401, 403])('retries once, then downgrades to iTunes and retries getAppleItem after HTTP %i', async (status) => {
+  it.each([401, 403])('downgrades to iTunes and retries getAppleItem after HTTP %i', async (status) => {
     const calls: string[] = [];
     const ctx = mkCtx([fixture(mkSongUrl('1444130134'), '', status)], calls);
     expect(await getAppleItem(ctx, 'track', '1444130134')).toEqual(OUELLI_ITUNES);
     expect(ctx.apple).toBeNull();
-    expect(calls).toEqual([mkSongUrl('1444130134'), mkSongUrl('1444130134'), lookupUrl('1444130134')]);
-  });
-
-  it('stays on MusicKit when only one call is refused', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const calls: string[] = [];
-    const ctx = mkCtx([fixture(mkSongUrl('1444130134'), { data: [OUELLI] })], calls);
-    const replay = ctx.fetch;
-    let refused = false;
-    ctx.fetch = async (input, init) => {
-      if (refused) return replay(input, init);
-      refused = true;
-      return new Response('', { status: 401 });
-    };
-    const item = await getAppleItem(ctx, 'track', '1444130134');
-    expect(item).toMatchObject({ id: '1444130134' });
-    expect(item).not.toEqual(OUELLI_ITUNES);
-    expect(ctx.apple).toEqual({ token: 'test' });
-    expect(calls).toEqual([mkSongUrl('1444130134')]); // the refused call never reached the replay
-    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/^Apple MusicKit HTTP 401 on us\/songs\/1444130134: \(empty body\)$/));
-    expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('rejected'));
+    expect(calls).toEqual([mkSongUrl('1444130134'), lookupUrl('1444130134')]);
   });
 
   it('downgrades a search, and later calls of the request skip MusicKit', async () => {
@@ -858,12 +836,7 @@ describe('MusicKit token rejection', () => {
     const ctx = mkCtx([fixture(mkSearchUrl('Khaled+Sahra', 'albums'), '', 401)], calls);
     expect(await searchApple(ctx, { kind: 'album', title: 'Sahra', artist: 'Khaled' })).toEqual([SAHRA_ITUNES]);
     expect(await appleAlbumsByUpc(ctx, '602567759461')).toEqual([BEST_OF_ITUNES]);
-    expect(calls).toEqual([
-      mkSearchUrl('Khaled+Sahra', 'albums'),
-      mkSearchUrl('Khaled+Sahra', 'albums'),
-      albumSearchUrl('Khaled+Sahra'),
-      `${ITUNES}/lookup?upc=602567759461&country=us`,
-    ]);
+    expect(calls).toEqual([mkSearchUrl('Khaled+Sahra', 'albums'), albumSearchUrl('Khaled+Sahra'), `${ITUNES}/lookup?upc=602567759461&country=us`]);
   });
 
   it('downgrades an ISRC lookup to no results', async () => {
@@ -876,7 +849,7 @@ describe('MusicKit token rejection', () => {
     const calls: string[] = [];
     const ctx = mkCtx([fixture(mkSongUrl('1444130134', 'fr'), '', 401), fixture(lookupUrl('1444130134', 'fr'), recordedBody(lookupUrl('1444130134')))], calls, 'fr');
     expect(await getAppleItem(ctx, 'track', '1444130134')).toEqual(OUELLI_ITUNES);
-    expect(calls).toEqual([mkSongUrl('1444130134', 'fr'), mkSongUrl('1444130134', 'fr'), lookupUrl('1444130134', 'fr')]);
+    expect(calls).toEqual([mkSongUrl('1444130134', 'fr'), lookupUrl('1444130134', 'fr')]);
   });
 
   it('drops the rejected cached token and pauses MusicKit for a cooldown', async () => {

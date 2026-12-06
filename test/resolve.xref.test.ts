@@ -237,7 +237,7 @@ describe('routes', () => {
 
     const page = await get(`/dz/t/${DZ_BLINDING}`);
     const html = await page.text();
-    expect(html).toContain(`href="${SP_URL}" rel="nofollow">Spotify<`);
+    expect(html).toContain(`href="/go/spotify/dz/t/${DZ_BLINDING}" rel="nofollow">Spotify<`);
     expect((await readEntry(env.LINKS, DZ_KEY))?.links.spotify).toEqual({ url: SP_URL, match: 'fuzzy' });
     const go = await get(`/go/spotify/dz/t/${DZ_BLINDING}`);
     expect(go.headers.get('location')).toBe(SP_URL);

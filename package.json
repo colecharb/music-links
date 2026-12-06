@@ -1,5 +1,5 @@
 {
-  "name": "unison",
+  "name": "music-links",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "smoke": "NODE_USE_ENV_PROXY=1 node scripts/smoke.ts",
     "record": "NODE_USE_ENV_PROXY=1 node scripts/record-fixture.ts",
-    "db:migrate:local": "wrangler d1 migrations apply unison --local",
+    "db:migrate:local": "wrangler d1 migrations apply music_links --local",
     "types": "wrangler types"
   },
   "dependencies": {

@@ -148,7 +148,7 @@ describe('routes on a cache miss', () => {
     await waitOnExecutionContext(ctx);
     expect(res.status).toBe(200);
     const html = await res.text();
-    expect(html).toContain('href="https://www.deezer.com/track/515038112"');
+    expect(html).toContain('href="/go/apple/sp/t/2qQ3IRCPx3aESBFomT2n2N"');
     expect(html).toContain('property="og:title" content="Ouelli El Darek — Khaled"');
 
     const { keys } = await env.LINKS.list({ prefix: 'sp:t:2qQ3IRCPx3aESBFomT2n2N' });
@@ -164,7 +164,7 @@ describe('routes on a cache miss', () => {
       { service: 'deezer', outcome: 'fuzzy' },
     ]);
 
-    // A reload (or an old go link) right after needs no upstream call.
+    // The button click that follows needs no upstream call.
     const go = await app.fetch(new Request('http://localhost/go/deezer/sp/t/2qQ3IRCPx3aESBFomT2n2N'), env, createExecutionContext());
     expect(go.status).toBe(302);
     expect(go.headers.get('location')).toBe('https://www.deezer.com/track/515038112');

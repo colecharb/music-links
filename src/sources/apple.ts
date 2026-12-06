@@ -6,7 +6,7 @@
 
 import { importPKCS8, SignJWT } from 'jose';
 import type { AppleAuth, UpstreamCtx } from '../http';
-import { fetchWithTimeout, getJson, readJson, UpstreamError } from '../http';
+import { getJson, UpstreamError } from '../http';
 import type { AlbumMeta, AlbumType, AppEnv, ItemMeta, Kind, SearchQuery, TrackMeta } from '../types';
 
 export const APPLE_MUSIC_WEB = 'https://music.apple.com';
@@ -30,12 +30,8 @@ export const DURATION_PRECISION_MS = 1;
 /** Developer token lifetime, and how long before expiry a cached token is replaced. */
 export const TOKEN_TTL_S = 12 * 3600;
 export const TOKEN_REFRESH_MARGIN_S = 3600;
-/** After Apple rejects our token twice in a row, skip MusicKit for this long instead of failing once per
- *  request. Short, because the fallback (iTunes) is itself throttled when called from Cloudflare. */
-export const REJECTED_TOKEN_COOLDOWN_S = 60;
-/** Tokens claim to be issued this long ago, so a server clock slightly behind ours never sees a token
- *  from the future. */
-export const ISSUED_AT_SKEW_S = 60;
+/** After Apple rejects our token, skip MusicKit for this long instead of failing once per request. */
+export const REJECTED_TOKEN_COOLDOWN_S = 300;
 
 export const SECRETS_WARNING = 'Apple MusicKit secrets missing/invalid; using iTunes Search API (degraded matching)';
 
@@ -140,10 +136,9 @@ export async function searchApple(ctx: UpstreamCtx, q: SearchQuery, limit = DEFA
 /**
  * Run the MusicKit variant of an operation when the request has a developer token, else the iTunes one.
  *
- * HTTP 401/403 from MusicKit means Apple rejected the token (revoked key, wrong team or key id). Apple
- * also refuses a valid token now and then (seen live with a new key: 401 with an empty body while
- * neighbouring requests succeed), so the call is retried once first. A second refusal downgrades the
- * request: ctx.apple is set to null (UpstreamCtx is per-request, and the resolver reads ctx.apple afterwards to record appleMode 'itunes'), the cached token is dropped so
+ * HTTP 401/403 from MusicKit means Apple rejected the token (revoked key, wrong team or key id). The
+ * request then downgrades itself: ctx.apple is set to null (UpstreamCtx is per-request, and the
+ * resolver reads ctx.apple afterwards to record appleMode 'itunes'), the cached token is dropped so
  * later requests don't reuse it, and the same operation is retried in iTunes mode.
  */
 async function withAppleMode<T>(
@@ -153,18 +148,14 @@ async function withAppleMode<T>(
 ): Promise<T> {
   const auth = ctx.apple;
   if (!auth) return viaItunes();
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await viaMusicKit(auth.token);
-    } catch (err) {
-      if (!(err instanceof UpstreamError && (err.status === 401 || err.status === 403))) throw err;
-      // No retry when a parallel call of this request already gave up on the token.
-      if (attempt >= 2 || ctx.apple !== auth) break;
-    }
+  try {
+    return await viaMusicKit(auth.token);
+  } catch (err) {
+    if (!(err instanceof UpstreamError && (err.status === 401 || err.status === 403))) throw err;
+    ctx.apple = null;
+    rejectToken(auth.token);
+    return viaItunes();
   }
-  ctx.apple = null;
-  rejectToken(auth.token);
-  return viaItunes();
 }
 
 /**
@@ -182,18 +173,8 @@ async function inStorefront<T>(ctx: UpstreamCtx, op: (storefront: string) => Pro
   }
 }
 
-async function musicKit(ctx: UpstreamCtx, token: string, pathAndQuery: string): Promise<unknown> {
-  const url = `${MUSICKIT_CATALOG}/${pathAndQuery}`;
-  const res = await fetchWithTimeout(ctx, url, { headers: { authorization: `Bearer ${token}` } });
-  if (res.status === 401 || res.status === 403) {
-    // Log what refused us: Apple's own auth errors are JSON, a block at Apple's edge usually isn't.
-    // The path is logged without its query (search terms).
-    const body = await res.text().catch(() => '');
-    const snippet = body.replace(/\s+/g, ' ').slice(0, 300);
-    console.warn(`Apple MusicKit HTTP ${res.status} on ${pathAndQuery.split('?')[0]}: ${snippet || '(empty body)'}`);
-    throw new UpstreamError(`${new URL(url).host}: HTTP ${res.status}`, res.status);
-  }
-  return readJson<unknown>(res, url);
+function musicKit(ctx: UpstreamCtx, token: string, pathAndQuery: string): Promise<unknown> {
+  return getJson<unknown>(ctx, `${MUSICKIT_CATALOG}/${pathAndQuery}`, { headers: { authorization: `Bearer ${token}` } });
 }
 
 /** iTunes answers 403/429 when rate limited (~20 requests/minute per IP); getJson surfaces those as UpstreamError. */
@@ -243,7 +224,7 @@ export async function getAppleAuth(env: AppEnv, nowSeconds = epochSeconds()): Pr
     const token = await new SignJWT({})
       .setProtectedHeader({ alg: 'ES256', kid: keyId })
       .setIssuer(teamId)
-      .setIssuedAt(nowSeconds - ISSUED_AT_SKEW_S)
+      .setIssuedAt(nowSeconds)
       .setExpirationTime(expiresAt)
       .sign(key);
     signed = { secrets, token, expiresAt };
