@@ -16,6 +16,7 @@ fieldset{border:0;margin:0 0 16px;padding:0;display:grid;gap:8px}
 legend{font-weight:600;margin-bottom:8px;padding:0}
 label.svc{display:flex;align-items:center;gap:10px;padding:12px 14px;border:2px solid var(--line);border-radius:12px;cursor:pointer}
 label.svc:has(input:checked){border-color:var(--btn)}
+.hint{font-size:13px;margin-top:-8px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
 button{padding:12px 16px;border:2px solid var(--btn);border-radius:12px;background:var(--btn);color:var(--btnfg);font:inherit;font-weight:600;cursor:pointer;width:100%}
 details{margin-top:12px;color:var(--mut)}
@@ -27,21 +28,22 @@ input[type=url]{width:100%;margin-top:8px;padding:10px 12px;border:2px solid var
 <body>
 <main>
   <h1>Unison</h1>
-  <p>Music links from other services will open on the one you use.</p>
+  <p>Song and album links open on a Unison page, with a button for every service.</p>
 
   <div id="grant" hidden>
     <p>Unison needs access to the music sites to open their links on your service.</p>
     <button id="grant-btn" type="button">Allow access</button>
   </div>
 
-  <fieldset id="services">
-    <legend>I listen on</legend>
-  </fieldset>
-
   <div class="row">
-    <label for="enabled">Open music links on my service</label>
+    <label for="enabled">Open music links in Unison</label>
     <input id="enabled" type="checkbox">
   </div>
+
+  <fieldset id="services">
+    <legend>Links to open in Unison</legend>
+  </fieldset>
+  <p class="hint">Turn off the service you use, so its links open straight in its app.</p>
 
   <details>
     <summary>Advanced</summary>

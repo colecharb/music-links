@@ -2,12 +2,12 @@
 var UNISON = {
   /** Where Unison is deployed. Overridable on the settings page (for local testing). */
   DEFAULT_HOST: 'https://unison.colecharb.workers.dev',
+  /** Services whose links can be opened in Unison. */
   SERVICES: [
-    { id: 'apple', name: 'Apple Music' },
     { id: 'spotify', name: 'Spotify' },
+    { id: 'apple', name: 'Apple Music' },
     { id: 'youtubeMusic', name: 'YouTube Music' },
     { id: 'deezer', name: 'Deezer' },
-    { id: 'amazon', name: 'Amazon Music' },
   ],
 
   /**
@@ -26,7 +26,12 @@ var UNISON = {
 
   async settings() {
     const api = globalThis.browser ?? globalThis.chrome;
-    const s = await api.storage.local.get(['service', 'host', 'enabled']);
-    return { service: s.service ?? null, host: (s.host || UNISON.DEFAULT_HOST).replace(/\/+$/, ''), enabled: s.enabled !== false };
+    const s = await api.storage.local.get(['skip', 'host', 'enabled']);
+    return {
+      /** Services whose links open as usual (the visitor's own, typically). */
+      skip: Array.isArray(s.skip) ? s.skip : [],
+      host: (s.host || UNISON.DEFAULT_HOST).replace(/\/+$/, ''),
+      enabled: s.enabled !== false,
+    };
   },
 };

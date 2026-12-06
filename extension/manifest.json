@@ -3,7 +3,7 @@
   "name": "Unison",
   "short_name": "Unison",
   "version": "0.1.0",
-  "description": "Opens Spotify, Apple Music, Deezer and YouTube Music links on the service you use, through Unison.",
+  "description": "Opens Spotify, Apple Music, Deezer and YouTube Music links on a Unison page, with a button for every service.",
   "permissions": ["storage"],
   "host_permissions": [
     "https://open.spotify.com/*",

@@ -42,10 +42,9 @@ edit, ...) and, for albums, track count and year. Anything below the confidence 
 | Route | |
 |---|---|
 | `GET /` | Home page with one input. Submits to `/?u=<url>`, which 302s to the share path or re-renders with an error. |
-| `GET /<any streaming URL>` | Prefix trick: `/https://open.spotify.com/...`, `/open.spotify.com/...`, URL-encoded. 301 to the share path. |
+| `GET /<any streaming URL>` | Prefix trick: `/https://open.spotify.com/...`, `/open.spotify.com/...`, URL-encoded. 301 to the share path. The browser extension (`extension/`) sends links here. |
 | `GET /:p/:k/:id` | Share page. `p` = `sp` `am` `dz` `yt`, `k` = `t` (track) or `a` (album). One button per service, each a direct link to it. |
 | `GET /go/:service/:p/:k/:id` | Redirects to that service's link. Kept for pages rendered before the buttons became direct links. |
-| `GET /to/:service/<any streaming URL>` | Used by the browser extension (`extension/`). Redirects to that service's link when it is direct, otherwise to the share page. |
 | `GET /api/resolve/:p/:k/:id` | Fresh resolution as JSON with diagnostics. Only when the `DEBUG_API` var is `1` (used by the smoke script). |
 
 ### Learned Spotify links
