@@ -131,6 +131,15 @@ npx wrangler secret put APPLE_PRIVATE_KEY
 npx wrangler deploy
 ```
 
+### Automatic deploys
+
+`.github/workflows/deploy.yml` deploys every push to `dev` (so every merged PR): it runs the type check
+and tests, applies D1 migrations, then runs `wrangler deploy`. It needs one repository secret,
+`CLOUDFLARE_API_TOKEN`: create it in the Cloudflare dashboard (My Profile → API Tokens → "Edit
+Cloudflare Workers" template, plus Account → D1 → Edit), and add it under GitHub → Settings → Secrets
+and variables → Actions. If the token can see more than one account, also add `CLOUDFLARE_ACCOUNT_ID`
+and pass it in the workflow's `env`.
+
 Then add a custom domain in the Cloudflare dashboard (Workers → unison → Settings → Domains &
 Routes). Don't set `DEBUG_API` in production.
 
