@@ -1,4 +1,4 @@
-# music-links
+# Unison
 
 Paste a link to a song or album from Spotify, Apple Music, Deezer or YouTube and get one short link
 that opens the same item on every major service. Recipients tap their service and land directly on the
@@ -32,8 +32,10 @@ edit, ...) and, for albums, track count and year. Anything below the confidence 
    "Learned Spotify links" below.
 4. **Cache** the result in KV (30 days when Apple and Deezer both matched, 6 hours otherwise so
    late-indexed releases fill in) and **log** every non-exact Apple/Deezer outcome to D1.
-5. **Render** a ~5 KB page: art, title, artist, one button per service, copy-link, full OG/Twitter tags
-   for message previews.
+5. **Render** a ~11 KB page (about 4 KB compressed): wordmark, art, title, artist, one button per
+   service, copy-link, full OG/Twitter tags for message previews. The wordmark (`src/wordmark.ts`) is
+   inline outlines in the text colour, so it follows light and dark mode; `brand/` has it as standalone
+   light and dark SVGs.
 
 ### Routes
 
@@ -41,8 +43,8 @@ edit, ...) and, for albums, track count and year. Anything below the confidence 
 |---|---|
 | `GET /` | Home page with one input. Submits to `/?u=<url>`, which 302s to the share path or re-renders with an error. |
 | `GET /<any streaming URL>` | Prefix trick: `/https://open.spotify.com/...`, `/open.spotify.com/...`, URL-encoded. 301 to the share path. |
-| `GET /:p/:k/:id` | Share page. `p` = `sp` `am` `dz` `yt`, `k` = `t` (track) or `a` (album). Redirects to the visitor's preferred service when its match is direct (cookie `pref`, skip with `?stay`). |
-| `GET /go/:service/:p/:k/:id` | Sets `pref=<service>` (1 year) and redirects to that service's link. Every button goes through here. |
+| `GET /:p/:k/:id` | Share page. `p` = `sp` `am` `dz` `yt`, `k` = `t` (track) or `a` (album). One button per service, each a direct link to it. |
+| `GET /go/:service/:p/:k/:id` | Redirects to that service's link. Kept for pages rendered before the buttons became direct links. |
 | `GET /api/resolve/:p/:k/:id` | Fresh resolution as JSON with diagnostics. Only when the `DEBUG_API` var is `1` (used by the smoke script). |
 
 ### Learned Spotify links
@@ -116,8 +118,8 @@ npx wrangler login
 npx wrangler kv namespace create LINKS
 
 # 2. D1 database for the misses log: put the printed database_id into wrangler.toml
-npx wrangler d1 create music_links
-npx wrangler d1 migrations apply music_links --remote   # misses log + learned Spotify links
+npx wrangler d1 create unison
+npx wrangler d1 migrations apply unison --remote   # misses log + learned Spotify links
 
 # 3. Apple MusicKit secrets (recommended, see above)
 npx wrangler secret put APPLE_TEAM_ID
@@ -128,8 +130,12 @@ npx wrangler secret put APPLE_PRIVATE_KEY
 npx wrangler deploy
 ```
 
-Then add a custom domain in the Cloudflare dashboard (Workers → music-links → Settings → Domains &
+Then add a custom domain in the Cloudflare dashboard (Workers → unison → Settings → Domains &
 Routes). Don't set `DEBUG_API` in production.
+
+New resolutions (cache misses) are limited to 30 per minute per visitor IP by the `RESOLVE_LIMITER`
+rate-limit binding in `wrangler.toml`; cached links are never limited. Over the limit, visitors get a
+429 page. Change `simple.limit` there and redeploy to adjust it (`period` can only be 10 or 60).
 
 ## The misses log
 
@@ -140,28 +146,28 @@ stored) or `error` (upstream failed). Query it with `wrangler d1 execute` (`--re
 
 ```sh
 # Latest misses
-npx wrangler d1 execute music_links --remote --command \
+npx wrangler d1 execute unison --remote --command \
   "SELECT created_at, service, outcome, source_title, source_artist, candidate_title, score, note
    FROM misses ORDER BY id DESC LIMIT 50"
 
 # Outcome counts per service over the last 7 days
-npx wrangler d1 execute music_links --remote --command \
+npx wrangler d1 execute unison --remote --command \
   "SELECT service, outcome, COUNT(*) AS n FROM misses
    WHERE created_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-7 days')
    GROUP BY service, outcome ORDER BY service, n DESC"
 
 # Most common reject reasons for search fallbacks
-npx wrangler d1 execute music_links --remote --command \
+npx wrangler d1 execute unison --remote --command \
   "SELECT service, substr(note, 1, 60) AS reason, COUNT(*) AS n FROM misses
    WHERE outcome = 'search' GROUP BY service, reason ORDER BY n DESC LIMIT 20"
 
 # Fuzzy matches closest to the threshold (worth spot-checking)
-npx wrangler d1 execute music_links --remote --command \
+npx wrangler d1 execute unison --remote --command \
   "SELECT source_title, source_artist, candidate_title, candidate_artist, source_duration_ms,
           candidate_duration_ms, score FROM misses WHERE outcome = 'fuzzy' ORDER BY score ASC LIMIT 20"
 
 # Upstream errors (rate limits, timeouts)
-npx wrangler d1 execute music_links --remote --command \
+npx wrangler d1 execute unison --remote --command \
   "SELECT service, note, COUNT(*) AS n FROM misses WHERE outcome = 'error' GROUP BY service, note ORDER BY n DESC"
 ```
 

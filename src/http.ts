@@ -20,7 +20,7 @@ export interface UpstreamCtx {
 }
 
 export const UPSTREAM_TIMEOUT_MS = 2500;
-export const USER_AGENT = 'music-links/0.1 (+https://github.com/colecharb/music-links)';
+export const USER_AGENT = 'unison/0.1 (+https://github.com/colecharb/music-links)';
 
 export class UpstreamError extends Error {
   constructor(
@@ -46,7 +46,11 @@ export async function fetchWithTimeout(ctx: UpstreamCtx, url: string, init: Requ
 
 /** GET JSON. Throws UpstreamError on non-2xx, timeout or invalid JSON. */
 export async function getJson<T>(ctx: UpstreamCtx, url: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetchWithTimeout(ctx, url, init);
+  return readJson<T>(await fetchWithTimeout(ctx, url, init), url);
+}
+
+/** Body of a fetched response as JSON. Throws UpstreamError on non-2xx or invalid JSON. */
+export async function readJson<T>(res: Response, url: string): Promise<T> {
   if (!res.ok) {
     await res.body?.cancel();
     throw new UpstreamError(`${hostOf(url)}: HTTP ${res.status}`, res.status);
