@@ -94,9 +94,11 @@ const WORDMARK = raw(
 // With the keyboard up, the phone pans the page to put the input mid-screen, which leaves the wordmark at
 // the top edge. Shift the whole block instead so it is centred in the visible area above the keyboard. Only
 // while the input has focus, the keyboard (not zoom) has shrunk the view, and everything fits; otherwise
-// the browser's own scrolling stands. Positions come from layout (offsetTop), which ignores the shift and
-// its animation, so repeated events land on the same answer.
-const KEYBOARD_SCRIPT = `(function(){var v=window.visualViewport,m=document.querySelector('main'),i=document.querySelector('input[name=u]'),h=document.querySelector('h1'),f=document.querySelector('.services');if(!v||!m||!i||!h||!f)return;function top(e){for(var t=0;e;e=e.offsetParent)t+=e.offsetTop;return t}var y=0;function fit(){var t=0;if(document.activeElement===i&&Math.abs(v.scale-1)<.01&&innerHeight-v.height>${KEYBOARD_MIN_PX}){var a=top(h),s=top(f)+f.offsetHeight-a;if(s+${KEYBOARD_FIT_MARGIN_PX * 2}<=v.height)t=Math.round(v.pageTop+(v.height-s)/2-a)}if(t!==y){y=t;m.style.transform=t?'translateY('+t+'px)':''}}v.addEventListener('resize',fit);v.addEventListener('scroll',fit);i.addEventListener('focus',fit);i.addEventListener('blur',fit)})()`;
+// the browser's own scrolling stands. The keyboard shows as the visible height falling below the layout
+// viewport's (clientHeight); not innerHeight, which iOS Safari shrinks along with the visible area.
+// Positions come from layout (offsetTop), which ignores the shift and its animation, so repeated events
+// land on the same answer.
+const KEYBOARD_SCRIPT = `(function(){var v=window.visualViewport,m=document.querySelector('main'),i=document.querySelector('input[name=u]'),h=document.querySelector('h1'),f=document.querySelector('.services');if(!v||!m||!i||!h||!f)return;function top(e){for(var t=0;e;e=e.offsetParent)t+=e.offsetTop;return t}var y=0;function fit(){var t=0;if(document.activeElement===i&&Math.abs(v.scale-1)<.01&&document.documentElement.clientHeight-v.height>${KEYBOARD_MIN_PX}){var a=top(h),s=top(f)+f.offsetHeight-a;if(s+${KEYBOARD_FIT_MARGIN_PX * 2}<=v.height)t=Math.round(v.pageTop+(v.height-s)/2-a)}if(t!==y){y=t;m.style.transform=t?'translateY('+t+'px)':''}}v.addEventListener('resize',fit);v.addEventListener('scroll',fit);i.addEventListener('focus',fit);i.addEventListener('blur',fit)})()`;
 
 const ARROW = raw('<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>');
 

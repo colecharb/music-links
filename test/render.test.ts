@@ -374,7 +374,7 @@ describe('home page input after Back', () => {
     expect(js).toContain('window.visualViewport');
     expect(js).toContain("v.addEventListener('resize',fit)");
     expect(js).toContain('document.activeElement===i');
-    expect(js).toContain(`innerHeight-v.height>${KEYBOARD_MIN_PX}`);
+    expect(js).toContain(`document.documentElement.clientHeight-v.height>${KEYBOARD_MIN_PX}`);
     expect(js).toContain("m.style.transform=t?'translateY('+t+'px)':''");
     expect(await select(await share(TRACK), 'script')).toHaveLength(1); // the share page has only its copy script
     expect(await share(TRACK)).not.toContain('visualViewport');
