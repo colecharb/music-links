@@ -15,6 +15,10 @@ export const MAX_DESCRIPTION_CHARS = 200;
 export const THEME_COLOR_LIGHT = '#ffffff';
 export const THEME_COLOR_DARK = '#121212';
 export const COPIED_LABEL_MS = 1500;
+/** The view must shrink by more than this for it to count as an on-screen keyboard. */
+export const KEYBOARD_MIN_PX = 120;
+/** Space kept above and below the home page content when centring it over the keyboard. */
+export const KEYBOARD_FIT_MARGIN_PX = 16;
 export const HOME_PLACEHOLDER = 'Paste a song or album link';
 export const SEP = ' · ';
 export const LISTEN_ON = `Listen on ${SERVICES.map((s) => SERVICE_NAMES[s]).join(', ')}`;
@@ -44,7 +48,8 @@ body{margin:0;min-height:100vh;min-height:100svh;display:flex;flex-direction:col
 .new:hover,.copy:hover{background:var(--field)}
 main{flex:1;width:100%;max-width:440px;margin:0 auto;padding:8px 16px 40px;text-align:center}
 .center{display:flex;flex-direction:column;justify-content:center;padding-bottom:12vh}
-.home.center{padding-bottom:8px}
+.home.center{padding-bottom:8px;transition:transform .25s ease-out}
+@media(prefers-reduced-motion:reduce){.home.center{transition:none}}
 @media(min-height:320px){.lock{overflow:hidden;overscroll-behavior:none}}
 h1{font-size:1.5rem;line-height:1.2;margin:0}
 .home h1 .wm{display:block;width:min(260px,70vw);height:auto;margin:0 auto 14px}
@@ -85,6 +90,13 @@ const WORDMARK = raw(
     WORDMARK_STRINGS.map((d) => `<path d="${d}"/>`).join('') +
     `</g><path d="${WORDMARK_LETTERS}" fill="currentColor" fill-opacity="${WORDMARK_OPACITY}"/></svg>`,
 );
+
+// With the keyboard up, the phone pans the page to put the input mid-screen, which leaves the wordmark at
+// the top edge. Shift the whole block instead so it is centred in the visible area above the keyboard. Only
+// while the input has focus, the keyboard (not zoom) has shrunk the view, and everything fits; otherwise
+// the browser's own scrolling stands. Positions come from layout (offsetTop), which ignores the shift and
+// its animation, so repeated events land on the same answer.
+const KEYBOARD_SCRIPT = `(function(){var v=window.visualViewport,m=document.querySelector('main'),i=document.querySelector('input[name=u]'),h=document.querySelector('h1'),f=document.querySelector('.services');if(!v||!m||!i||!h||!f)return;function top(e){for(var t=0;e;e=e.offsetParent)t+=e.offsetTop;return t}var y=0;function fit(){var t=0;if(document.activeElement===i&&Math.abs(v.scale-1)<.01&&innerHeight-v.height>${KEYBOARD_MIN_PX}){var a=top(h),s=top(f)+f.offsetHeight-a;if(s+${KEYBOARD_FIT_MARGIN_PX * 2}<=v.height)t=Math.round(v.pageTop+(v.height-s)/2-a)}if(t!==y){y=t;m.style.transform=t?'translateY('+t+'px)':''}}v.addEventListener('resize',fit);v.addEventListener('scroll',fit);i.addEventListener('focus',fit);i.addEventListener('blur',fit)})()`;
 
 const ARROW = raw('<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>');
 
@@ -177,7 +189,7 @@ export async function renderHomePage(o: { error?: string; value?: string } = {})
 ${o.error ? html`<p id="err" class="err" role="alert">${o.error}</p>
 ` : ''}</form>
 <p class="services">Spotify · Apple Music · Deezer · YouTube</p>
-<script>${raw(HOME_SCRIPT)}</script>`;
+<script>${raw(HOME_SCRIPT)};${raw(KEYBOARD_SCRIPT)}</script>`;
   // The home page always fits the screen: no scrolling or bounce (short landscape screens excepted).
   return layout({ title: SITE_NAME, head, body, mainClass: 'home center', lock: true });
 }

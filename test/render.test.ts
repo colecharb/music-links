@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  KEYBOARD_MIN_PX,
   LISTEN_ON,
   MAX_DESCRIPTION_CHARS,
   renderErrorPage,
@@ -366,6 +367,17 @@ describe('home page input after Back', () => {
     expect(js).toContain("n.type==='back_forward'");
     expect(js).toContain('i.value=i.defaultValue');
     expect(() => new Function(js)).not.toThrow();
+  });
+
+  it('centres the content above the on-screen keyboard while the input has focus', async () => {
+    const js = (await select(await renderHomePage(), 'script'))[0]?.text ?? '';
+    expect(js).toContain('window.visualViewport');
+    expect(js).toContain("v.addEventListener('resize',fit)");
+    expect(js).toContain('document.activeElement===i');
+    expect(js).toContain(`innerHeight-v.height>${KEYBOARD_MIN_PX}`);
+    expect(js).toContain("m.style.transform=t?'translateY('+t+'px)':''");
+    expect(await select(await share(TRACK), 'script')).toHaveLength(1); // the share page has only its copy script
+    expect(await share(TRACK)).not.toContain('visualViewport');
   });
 });
 
