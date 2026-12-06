@@ -3,6 +3,7 @@
 import { html, raw } from 'hono/html';
 import { isDirect, SERVICE_NAMES, SERVICES } from './types';
 import type { ResolvedEntry, Service, SourceRef } from './types';
+import { WORDMARK_HEIGHT, WORDMARK_LETTERS, WORDMARK_OPACITY, WORDMARK_STRINGS, WORDMARK_STROKE, WORDMARK_VIEWBOX, WORDMARK_WIDTH } from './wordmark';
 
 type Html = ReturnType<typeof html>;
 
@@ -37,14 +38,15 @@ const CSS = `:root{--bg:${THEME_COLOR_LIGHT};--fg:#111;--mut:#6b6f76;--line:#e3e
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;min-height:100vh;min-height:100svh;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%}
 .top{width:100%;max-width:640px;margin:0 auto;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
-.logo{font-weight:800;font-size:1.125rem;letter-spacing:-.02em;text-decoration:none}
+.logo{display:block;flex:none;border-radius:6px}
+.logo .wm{display:block;width:auto;height:34px}
 .new{padding:8px 14px;border:1px solid var(--line);border-radius:999px;font-size:.875rem;font-weight:600;text-decoration:none;white-space:nowrap}
 .new:hover,.copy:hover{background:var(--field)}
 main{flex:1;width:100%;max-width:440px;margin:0 auto;padding:8px 16px 40px;text-align:center}
 .center{display:flex;flex-direction:column;justify-content:center;padding-bottom:12vh}
 @media(min-height:320px){.lock{overflow:hidden;overscroll-behavior:none}}
 h1{font-size:1.5rem;line-height:1.2;margin:0}
-.home h1{font-size:2.75rem;font-weight:800;letter-spacing:-.04em}
+.home h1 .wm{display:block;width:min(260px,70vw);height:auto;margin:0 auto 14px}
 h1,p,.btn{overflow-wrap:anywhere}
 p{margin:6px 0 0}
 a{color:inherit}
@@ -74,6 +76,14 @@ const COPY_SCRIPT = `(function(){var b=document.getElementById('copy');if(!b)ret
 // Back/forward restores the typed link (bfcache or form restoration); show the page as served instead:
 // empty, or the rejected value after an error.
 const HOME_SCRIPT = `(function(){var i=document.querySelector('input[name=u]');if(!i)return;addEventListener('pageshow',function(e){var n=performance.getEntriesByType&&performance.getEntriesByType('navigation')[0];if(e.persisted||(n&&n.type==='back_forward'))i.value=i.defaultValue})})()`;
+
+/** The wordmark, inline so it takes the text colour (light and dark mode) and costs no extra request. */
+const WORDMARK = raw(
+  `<svg class="wm" viewBox="${WORDMARK_VIEWBOX}" width="${WORDMARK_WIDTH}" height="${WORDMARK_HEIGHT}" role="img" aria-label="${SITE_NAME}">` +
+    `<g fill="none" stroke="currentColor" stroke-width="${WORDMARK_STROKE}" stroke-opacity="${WORDMARK_OPACITY}" stroke-linecap="round" stroke-linejoin="round">` +
+    WORDMARK_STRINGS.map((d) => `<path d="${d}"/>`).join('') +
+    `</g><path d="${WORDMARK_LETTERS}" fill="currentColor" fill-opacity="${WORDMARK_OPACITY}"/></svg>`,
+);
 
 const ARROW = raw('<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>');
 
@@ -151,7 +161,7 @@ ${serviceButtons(entry).map(
 <p class="tools"><button type="button" id="copy" class="copy" data-url="${canonicalUrl}" hidden>Copy link</button></p>
 <script>${raw(COPY_SCRIPT)}</script>`;
 
-  const top = html`<a class="logo" href="${origin}/">${SITE_NAME}</a><a class="new" href="${origin}/">+ New link</a>`;
+  const top = html`<a class="logo" href="${origin}/">${WORDMARK}</a><a class="new" href="${origin}/">+ New link</a>`;
   return layout({ title, head, body, top });
 }
 
@@ -159,7 +169,7 @@ export async function renderHomePage(o: { error?: string; value?: string } = {})
   const head = html`<meta name="description" content="Paste a song or album link and get one link that opens on every music service.">
 <meta property="og:title" content="${SITE_NAME}">
 <meta property="og:description" content="One link for every music service.">`;
-  const body = html`<h1>${SITE_NAME}</h1>
+  const body = html`<h1>${WORDMARK}</h1>
 <p class="mut">One link that opens on every music service.</p>
 <form method="get" action="/">
 <div class="field"><input name="u" type="text" inputmode="url" placeholder="${HOME_PLACEHOLDER}" aria-label="Song or album link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" autofocus required${o.value ? html` value="${o.value}"` : ''}${o.error ? raw(' aria-invalid="true" aria-describedby="err"') : ''}><button type="submit" class="go" aria-label="Get links">${ARROW}</button></div>

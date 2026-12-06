@@ -244,13 +244,16 @@ describe('share page body', () => {
     expect(() => new Function(js)).not.toThrow();
   });
 
-  it('has a header with the site name and a new-link button, both to the home page', async () => {
+  it('has a header with the wordmark and a new-link button, both to the home page', async () => {
     const page = await share(TRACK);
     const top = await select(page, 'header.top a');
-    expect(top.map((a) => [a.text, a.attrs.href])).toEqual([
-      ['Unison', `${ORIGIN}/`],
-      ['+ New link', `${ORIGIN}/`],
+    expect(top.map((a) => [a.attrs.class, a.text, a.attrs.href])).toEqual([
+      ['logo', '', `${ORIGIN}/`],
+      ['new', '+ New link', `${ORIGIN}/`],
     ]);
+    const mark = await select(page, 'header.top a.logo svg');
+    expect(mark).toHaveLength(1);
+    expect(mark[0]?.attrs).toMatchObject({ role: 'img', 'aria-label': 'Unison' });
   });
 
   it('escapes all interpolated text', async () => {
@@ -321,6 +324,16 @@ describe('home page', () => {
     expect(await select(page, '[role="alert"]')).toHaveLength(0);
     expect(await select(page, 'main.center')).toHaveLength(1);
     expect(await select(page, 'meta[name="color-scheme"]')).toHaveLength(1);
+  });
+
+  it('titles the page with the wordmark, named for screen readers', async () => {
+    const page = await renderHomePage();
+    const mark = await select(page, 'h1 svg');
+    expect(mark).toHaveLength(1);
+    expect(mark[0]?.attrs).toMatchObject({ role: 'img', 'aria-label': 'Unison', viewbox: expect.any(String) });
+    // Strings and letters both take the text colour, so the mark follows light and dark mode.
+    expect(page).toContain('stroke="currentColor"');
+    expect(page).toContain('fill="currentColor"');
   });
 
   it('locks page scrolling on the home page only', async () => {

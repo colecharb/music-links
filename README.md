@@ -32,8 +32,10 @@ edit, ...) and, for albums, track count and year. Anything below the confidence 
    "Learned Spotify links" below.
 4. **Cache** the result in KV (30 days when Apple and Deezer both matched, 6 hours otherwise so
    late-indexed releases fill in) and **log** every non-exact Apple/Deezer outcome to D1.
-5. **Render** a ~5 KB page: art, title, artist, one button per service, copy-link, full OG/Twitter tags
-   for message previews.
+5. **Render** a ~11 KB page (about 4 KB compressed): wordmark, art, title, artist, one button per
+   service, copy-link, full OG/Twitter tags for message previews. The wordmark (`src/wordmark.ts`) is
+   inline outlines in the text colour, so it follows light and dark mode; `brand/` has it as standalone
+   light and dark SVGs.
 
 ### Routes
 
