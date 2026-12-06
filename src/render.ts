@@ -44,6 +44,7 @@ body{margin:0;min-height:100vh;min-height:100svh;display:flex;flex-direction:col
 .new:hover,.copy:hover{background:var(--field)}
 main{flex:1;width:100%;max-width:440px;margin:0 auto;padding:8px 16px 40px;text-align:center}
 .center{display:flex;flex-direction:column;justify-content:center;padding-bottom:12vh}
+.home.center{padding-bottom:8px}
 @media(min-height:320px){.lock{overflow:hidden;overscroll-behavior:none}}
 h1{font-size:1.5rem;line-height:1.2;margin:0}
 .home h1 .wm{display:block;width:min(260px,70vw);height:auto;margin:0 auto 14px}
