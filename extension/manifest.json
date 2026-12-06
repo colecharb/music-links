@@ -1,0 +1,48 @@
+{
+  "manifest_version": 3,
+  "name": "Unison",
+  "short_name": "Unison",
+  "version": "0.1.0",
+  "description": "Opens Spotify, Apple Music, Deezer and YouTube Music links on the service you use, through Unison.",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://open.spotify.com/*",
+    "https://music.apple.com/*",
+    "https://geo.music.apple.com/*",
+    "https://www.deezer.com/*",
+    "https://deezer.com/*",
+    "https://music.youtube.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "scripts": ["background.js"]
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://open.spotify.com/*",
+        "https://music.apple.com/*",
+        "https://geo.music.apple.com/*",
+        "https://www.deezer.com/*",
+        "https://deezer.com/*",
+        "https://music.youtube.com/*"
+      ],
+      "js": ["config.js", "content.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "action": {
+    "default_title": "Unison",
+    "default_popup": "options.html"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "unison-extension@music-links",
+      "strict_min_version": "128.0"
+    }
+  }
+}

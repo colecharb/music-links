@@ -45,6 +45,7 @@ edit, ...) and, for albums, track count and year. Anything below the confidence 
 | `GET /<any streaming URL>` | Prefix trick: `/https://open.spotify.com/...`, `/open.spotify.com/...`, URL-encoded. 301 to the share path. |
 | `GET /:p/:k/:id` | Share page. `p` = `sp` `am` `dz` `yt`, `k` = `t` (track) or `a` (album). One button per service, each a direct link to it. |
 | `GET /go/:service/:p/:k/:id` | Redirects to that service's link. Kept for pages rendered before the buttons became direct links. |
+| `GET /to/:service/<any streaming URL>` | Used by the browser extension (`extension/`). Redirects to that service's link when it is direct, otherwise to the share page. |
 | `GET /api/resolve/:p/:k/:id` | Fresh resolution as JSON with diagnostics. Only when the `DEBUG_API` var is `1` (used by the smoke script). |
 
 ### Learned Spotify links

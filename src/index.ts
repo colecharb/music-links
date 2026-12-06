@@ -6,7 +6,7 @@ import { resolveRef, xrefIdentifiers, type ResolveResult } from './resolve';
 import { getAppleAuth } from './sources/apple';
 import { logMisses, readEntry, writeEntry } from './store';
 import type { AppEnv, ResolvedEntry, Service, SourceRef } from './types';
-import { SERVICE_NAMES, SERVICES } from './types';
+import { isDirect, SERVICE_NAMES, SERVICES } from './types';
 import { d1Xref, recordXref } from './xref';
 
 export interface AppDeps {
@@ -169,6 +169,29 @@ export function createApp(deps: AppDeps = {}) {
     }
     c.header('cache-control', 'no-store');
     return c.redirect(entry.links[service].url, 302);
+  });
+
+  // Browser extension entry point: /to/<service>/<any streaming URL>. Opens the item on <service> when
+  // its match is direct, otherwise shows the share page. The extension only sends track and album
+  // links from services other than the visitor's own, so this never redirects back to the source.
+  app.get('/to/:service/*', async (c) => {
+    const service = c.req.param('service') as Service;
+    if (!SERVICES.includes(service)) return c.html(await notFound(), 404);
+    const url = new URL(c.req.url);
+    const rest = url.pathname.slice(`/to/${service}/`.length) + url.search;
+    const embedded = extractUrlFromPath(rest);
+    if (!embedded) return c.html(await notFound(), 404);
+    const parsed = await parseInput(await upstream(c), embedded);
+    if (!parsed.ok) return c.html(await renderHomePage({ error: parsed.error, value: embedded }), 400);
+    let entry: ResolvedEntry;
+    try {
+      entry = await getEntry(c, parsed.ref);
+    } catch (err) {
+      return failurePage(c, parsed.ref, err);
+    }
+    c.header('cache-control', 'no-store');
+    const link = entry.links[service];
+    return c.redirect(isDirect(link) ? link.url : canonicalPath(parsed.ref), 302);
   });
 
   // Fresh resolution with full diagnostics, for scripts/smoke.ts. Disabled unless DEBUG_API=1.
